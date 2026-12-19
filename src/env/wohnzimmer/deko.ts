@@ -1,0 +1,68 @@
+import * as THREE from 'three';
+import { px, rbox, schlauch, zufall, type Mat, type Ort, type Rect } from '../kit.ts';
+import { buch } from '../moebel.ts';
+import { dreh, blatt, gefaess, polster, V, W } from './formen.ts';
+
+/** Kleine Dinge im Wohnzimmer. Ursprung jeweils unten in der Mitte. */
+const H = Math.PI / 2, rn = (o: Ort, n = 4) => [8, 14, 24][o.bau.s] + (n > 4 ? [2, 4, 8][o.bau.s] : 0);
+
+export function tasse(o: Ort, f: number): void {
+  const k = rn(o); o.geo('lack', o.bau.cache('tasse', () => gefaess([[2.1, 0], [2.7, 0.8], [2.85, 5.4]], 0.28, k, 0.4)), 0, 0, 0, f); o.geo('lack', o.bau.cache('henkel', () => schlauch([[2.6, 4.6, 0], [4.4, 4.6, 0], [4.7, 2.9, 0], [3.9, 1.5, 0], [2.6, 1.4, 0]], 0.36, [6, 9, 14][o.bau.s], [4, 5, 7][o.bau.s])), 0, 0, 0, f);
+  o.stab('lack', 2.5, 0.1, 0, 4.5, 0, 0x2a140a, { seg: k });
+}
+export function untersetzer(o: Ort, r = 4.4): void { o.stab('matt', r, 0.4, 0, 0.2, 0, W.nussdunkel, { seg: rn(o) }); }
+export function schale(o: Ort, r: number, f: number, inhalt: 'popcorn' | 'obst' | 'leer' = 'leer'): void {
+  const h = r * 0.62, k = rn(o, 8); o.geo('lack', o.bau.cache(`schale${r}`, () => gefaess([[r * 0.42, 0], [r * 0.5, 0.5], [r * 0.86, h * 0.55], [r, h]], 0.35, k, 0.6)), 0, 0, 0, f); const R = zufall(Math.round(r * 91));
+  if (inhalt === 'popcorn') { const n = [20, 55, 120][o.bau.s]; for (let i = 0; i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n) * r * 0.86, g = 0.5 + R() * 0.4; o.kugel('papier', 0.7, Math.cos(a) * q, h * 0.72 + (1 - (q / r) ** 2) * r * 0.34 + R() * 0.5, Math.sin(a) * q, R() < 0.22 ? 0xe9c069 : 0xf6ead0, { seg: 6, s: [g * 1.3, g, g], ry: R() * 6, fest: false, schatten: i % 3 === 0 }); } }
+  if (inhalt === 'obst') for (const [x, z, y, g, c] of [[-0.42, 0.1, 0.5, 0.36, 0xb7402a], [0.3, 0.36, 0.5, 0.37, 0xd08a2e], [0.22, -0.4, 0.5, 0.36, 0x8a9a3c], [-0.05, 0, 0.98, 0.36, 0xc2512f]]) { const q = o.at(x * r, y * h, z * r, x * 9, 0, 0.3); q.geo('lack', o.bau.cache('apfel', () => dreh([[0, -0.75], [0.35, -0.85], [0.85, -0.45], [1, 0.1], [0.8, 0.62], [0.3, 0.82], [0, 0.62]], k, 0.3)), 0, r * g, 0, c, { s: r * g }); q.stab('holz', 0.16, 1.3, 0.1, r * g * 1.8, 0, W.nussdunkel, { seg: 5, rz: 0.3 }); }
+}
+export function kerze(o: Ort, r: number, h: number, f: number = W.creme): void {
+  const k = rn(o); o.geo('papier', dreh([[0, 0], [r, 0], [r, h], [r * 0.8, h - 0.1], [r * 0.5, h - 0.5], [0, h - 0.6]], k, 0.3), 0, 0, 0, f); o.geo('leucht', dreh([[0, 0], [r * 0.72, 0]], k, 0), 0, h - 0.36, 0, new THREE.Color(1.3, 0.62, 0.2), { fest: false }); o.stab('gummi', 0.1, 1, 0, h, 0, 0x1a1512, { seg: 5, fest: false });
+  o.geo('leucht', o.bau.cache('flamme', () => dreh([[0, 0], [0.42, 0.55], [0.46, 1], [0.22, 2], [0, 2.9]], 10, 0.2)), 0, h + 0.35, 0, new THREE.Color(5.5, 2.9, 0.9), { fest: false });
+}
+export function windlicht(o: Ort, r: number, h: number): void { kerze(o.at(0, 0.5, 0), r * 0.5, h * 0.5); o.geo('glas', o.bau.cache(`wl${r},${h}`, () => gefaess([[r * 0.86, 0], [r, 0.6], [r, h * 0.7], [r * 0.86, h]], 0.22, rn(o), 0.3)), 0, 0, 0, 0xc9b294, { schatten: false }); }
+/** Vasen in drei Formen. */
+export function vase(o: Ort, h: number, f: number, art: 0 | 1 | 2, mat: Mat = 'lack'): void { const p: [number, number][][] = [[[0.2, 0], [0.34, 0.16], [0.36, 0.34], [0.2, 0.68], [0.1, 0.8], [0.12, 1]], [[0.16, 0], [0.4, 0.2], [0.42, 0.4], [0.3, 0.56], [0.14, 0.64], [0.2, 0.74]], [[0.16, 0], [0.18, 0.5], [0.23, 0.94], [0.24, 1]]]; o.geo(mat, o.bau.cache(`vase${h},${art}`, () => gefaess(p[art].map(([r, y]) => [r * h, y * h]), 0.035 * h, rn(o, 8), 0.05 * h)), 0, 0, 0, f); }
+/** Getrocknete Gräser in einer Vase. */
+export function graeser(o: Ort, h: number, n: number, f: number, seed: number): void { const R = zufall(seed); for (let i = 0; i < n; i++) { const a = R() * 6.28, s = 0.18 + R() * 0.28, l = h * (0.75 + R() * 0.35), e: [number, number, number] = [Math.cos(a) * l * s, l * 0.94, Math.sin(a) * l * s]; o.geo('matt', schlauch([[0, 0, 0], [e[0] * 0.3, l * 0.5, e[2] * 0.3], e], 0.13, [2, 4, 7][o.bau.s], 3), 0, 0, 0, f, { fest: false }); const d = V(...e).sub(V(e[0] * 0.3, l * 0.5, e[2] * 0.3)).normalize(), m = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d), u = new THREE.Euler().setFromQuaternion(m, 'YXZ'); o.geo('papier', o.bau.cache('aehre', () => dreh([[0, 0], [0.8, 1.2], [0.95, 3], [0.5, 5.4], [0, 7]], [4, 5, 8][o.bau.s], 0.2)), e[0], e[1] - 1, e[2], new THREE.Color(f).multiplyScalar(0.9 + R() * 0.3), { rx: u.x, ry: u.y, rz: u.z, s: 0.7 + R() * 0.5, fest: false }); } }
+
+/** Topfpflanze. `baum`: Stamm mit großen ovalen Blättern (Gummibaum), `busch`: überhängende lange Blätter, `haenge`: Ranken über den Topfrand. */
+export function pflanze(o: Ort, art: 'baum' | 'busch' | 'haenge', h: number, topf: number, topfR: number, seed: number): void {
+  const s = o.bau.s, R = zufall(seed), th = topfR * 1.7; o.geo('matt', dreh([[0, 0], [topfR * 0.76, 0], [topfR * 0.98, th * 0.94], [topfR, th], [topfR * 0.88, th], [topfR * 0.84, th * 0.88], [0, th * 0.86]], rn(o, 8), 0.4), 0, 0, 0, topf); o.stab('papier', topfR * 0.85, 0.3, 0, th * 0.87, 0, 0x2a1d14, { seg: rn(o) });
+  const g = (l: number, b: number, bo: number, a: 'oval' | 'lang') => o.bau.cache(`bl${l},${b},${bo},${a}`, () => blatt(l, b, bo, s, a)), gruen = () => new THREE.Color(W.blatt).lerp(new THREE.Color(0x7f9c55), R() * 0.45).multiplyScalar(0.65 + R() * 0.6);
+  if (art === 'baum') { for (let t = 0; t < 3; t++) { const a = t * 2.1 + 0.4, e = V(Math.cos(a) * h * 0.14, h * (0.96 - t * 0.14), Math.sin(a) * h * 0.14), m = V(Math.cos(a + 0.7) * h * 0.045, h * 0.5, Math.sin(a + 0.7) * h * 0.045), k = new THREE.CatmullRomCurve3([V(Math.cos(a) * 1.4, th * 0.8, Math.sin(a) * 1.4), m, e]); o.geo('holz', new THREE.TubeGeometry(k, [5, 8, 14][s], 0.85 - t * 0.1, [5, 7, 9][s]), 0, 0, 0, W.nussdunkel); const n = [10, 17, 22][s]; for (let i = 0; i < n; i++) { const u = 0.36 + 0.64 * (i + 1) / n, p = k.getPointAt(Math.min(1, u)), l = h * (0.13 + 0.05 * R()) * (1.15 - 0.35 * u); o.geo('lack', g(10, 5.6, 0.75, 'oval'), p.x, p.y, p.z, gruen(), { ry: i * 2.4 + t + R() * 0.4, rx: -(0.1 + u * 0.75 * R() + (i === n - 1 ? 0.8 : 0.1)), s: l / 10, fest: false, ao: false }); } } }
+  else if (art === 'busch') { const n = [13, 24, 40][s]; for (let i = 0; i < n; i++) { const st = i / n, l = h * (0.62 + 0.5 * R()); o.geo('lack', g(20, 2.6, 1.7, 'lang'), Math.cos(i * 2.4) * topfR * 0.3 * st, th * 0.82, Math.sin(i * 2.4) * topfR * 0.3 * st, gruen(), { ry: -i * 2.4 + H, rx: -(1.42 - st * 0.75), s: [l / 20 * 1.25, l / 20, l / 20], fest: false, ao: false }); } }
+  else { const n = [5, 7, 11][s]; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + R() * 0.5, l = h * (0.5 + R() * 0.6), k = new THREE.CatmullRomCurve3([V(Math.cos(a) * topfR * 0.3, th * 0.9, Math.sin(a) * topfR * 0.3), V(Math.cos(a) * topfR * 0.9, th * 1.35, Math.sin(a) * topfR * 0.9), V(Math.cos(a) * topfR * 1.35, th * 0.7, Math.sin(a) * topfR * 1.35), V(Math.cos(a + 0.2) * topfR * 1.45, th * 0.7 - l, Math.sin(a + 0.2) * topfR * 1.45)]); o.geo('matt', new THREE.TubeGeometry(k, [6, 10, 16][s], 0.16, 4), 0, 0, 0, W.blatt, { fest: false }); const m = [4, 6, 11][s]; for (let q = 1; q <= m; q++) { const p = k.getPointAt(q / m); o.geo('lack', g(3.2, 2.6, 0.6, 'oval'), p.x, p.y, p.z, gruen(), { ry: a * -1 + H + (q % 2 ? 0.8 : -0.8), rx: 0.5, fest: false, ao: false, s: 0.8 + R() * 0.5 }); } } }
+}
+
+export function fernbedienung(o: Ort): void { const r = px(4, 1982, 416, 62); o.geo('bild', rbox(13, 1.1, 2.9, 0.4, o.bau.kante, { py: r, rest: px(250, 1986, 4, 4) }), 0, 0.55, 0); }
+const deckel = (r: Rect, w: number, h: number, d: number) => rbox(w, d, h, 0.06, 0, { py: r, rest: px(1541, 5, 6, 6) });
+export const MAGAZIN: Rect[] = [0, 1, 2, 3].map(i => px(3 + i * 256, 1541, 248, 338)), HUELLE: Rect[] = [0, 1, 2].map(i => px(1031 + i * 324, 1541, 318, 318));
+export function magazin(o: Ort, nr: number): void { o.geo('bild', deckel(MAGAZIN[nr], 13.6, 18.4, 0.42), 0, 0.21, 0); }
+export function plattenhuelle(o: Ort, nr: number): void { o.geo('bild', deckel(HUELLE[nr], 19.6, 19.6, 0.36), 0, 0.18, 0); }
+export function buecher(o: Ort, nrn: number[], w = 16, h = 22, seed = 3): number { const R = zufall(seed); let y = 0; for (const n of nrn) { const d = 1.8 + R() * 1.3; buch(o.at((R() - 0.5) * 1.2, y, (R() - 0.5) * 1.2, (R() - 0.5) * 0.3), n, w - R() * 2, h - R() * 2.4, d); y += d; } return y; }
+export function schallplatte(o: Ort): void { const k = rn(o, 20); o.geo('plastik', dreh([[0, 0], [9.4, 0], [9.5, 0.1], [9.4, 0.2], [8.9, 0.16], [3.4, 0.16], [3.3, 0.2], [0, 0.2]], k, 0.02), 0, 0, 0, 0x141417); const g = new THREE.CircleGeometry(3.1, k), r = px(1838, 948, 202, 202), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, r[0] + u.getX(i) * (r[2] - r[0]), r[1] + u.getY(i) * (r[3] - r[1])); o.geo('bild', g, 0, 0.24, 0, 0xffffff, { rx: -H, fest: false }); }
+/** Plattenspieler mit aufgeklappter Haube. */
+export function plattenspieler(o: Ort): void {
+  o.box('holz', 28, 4, 22, 0.6, 0, 3, 0, W.nuss); o.box('metall', 27.4, 0.5, 21.4, 0.2, 0, 5.1, 0, W.stahl); for (const x of [-1, 1]) for (const z of [-1, 1]) o.stab('gummi', 1.2, 1, x * 11, 0.5, z * 8, 0x15161a, { seg: 12 });
+  o.stab('metall', 9.8, 0.9, -3.4, 5.7, 0, 0xb9bdc2, { seg: rn(o, 20) }); schallplatte(o.at(-3.4, 6.2, 0, 0.7)); o.stab('metall', 0.2, 1, -3.4, 6.7, 0, 0xd0d3d7, { seg: 6 });
+  o.stab('metall', 1.7, 1.6, 10.6, 6, -7, 0xb9bdc2); o.geo('metall', schlauch([[10.6, 7.4, -7], [10.4, 7.5, 1], [8.4, 7.3, 5], [3.6, 6.9, 6.2]], 0.28, [8, 14, 20][o.bau.s], 7), 0, 0, 0, 0xd0d3d7); o.box('plastik', 2.2, 0.9, 1.1, 0.2, 3, 6.8, 6.4, 0x15161a, { ry: 0.3 }); for (const z of [5, 8.4]) o.stab('metall', 0.9, 0.8, 11.4, 5.7, z, W.messing);
+  o.at(0, 5.6, -10.8, 0, -1.15).box('glas', 27.6, 0.5, 21, 0.2, 0, 0.4, 10.4, 0x9fb0bb, { schatten: false }); o.kugel('leucht', 0.28, -12.4, 5.5, 8.8, new THREE.Color(2.6, 0.5, 0.15), { seg: 6, fest: false });
+}
+export function kopfhoerer(o: Ort): void { o.geo('gummi', new THREE.TorusGeometry(5.2, 0.62, [5, 8, 10][o.bau.s], [12, 22, 32][o.bau.s], Math.PI), 0, 1.5, -1.6, 0x26272b, { rx: -H }); for (const s of [-1, 1]) { o.stab('metall', 0.3, 3, s * 5.2, 1.5, -0.4, W.messing, { rx: H, seg: 8 }); o.stab('metall', 2.5, 1, s * 4.6, 1.9, 2.4, W.messing, { rz: s * 0.16 }); o.geo('stoff', new THREE.TorusGeometry(1.9, 0.85, [6, 9, 12][o.bau.s], [12, 18, 26][o.bau.s]), s * 4.5, 0.95, 2.4, 0x2e2722, { rx: H, ry: 0 }); } }
+/** Weinglas. */
+export function weinglas(o: Ort): void { const k = rn(o); o.geo('glas', o.bau.cache('weinglas', () => dreh([[0, 0], [2.4, 0], [2.4, 0.15], [0.3, 0.6], [0.24, 5.4], [1.6, 6.8], [2.6, 9.2], [2.1, 12.8], [1.95, 12.8], [2.4, 9.2], [1.4, 7], [0, 6.2]], k, 0.25)), 0, 0, 0, 0xd5dde2, { schatten: false }); o.geo('lack', o.bau.cache('wein', () => dreh([[0, 6.3], [1.4, 7.1], [2.3, 8.9], [0, 8.9]], k, 0.2)), 0, 0, 0, 0x4a0d14, { fest: false }); }
+export function flasche(o: Ort): void { const k = rn(o); o.geo('lack', dreh([[0, 0], [2.4, 0], [2.45, 12], [0.95, 15.6], [0.9, 20], [0, 20]], k, 0.8), 0, 0, 0, 0x14241a); o.stab('papier', 2.52, 5.4, 0, 6.8, 0, W.creme, { seg: k }); o.stab('metall', 1.02, 3, 0, 18.8, 0, 0x7a2a1c, { seg: 12 }); }
+/** Offener Karton der Rennbahn mit Deckel davor: zwei Kurvenstücke liegen noch darin. */
+export function bahnkarton(o: Ort): void {
+  const w = 54, d = 34, h = 8, f = 0x1c2129, p = px(772, 1226, 1272, 296); for (const s of [-1, 1]) { o.box('papier', w, h, 0.5, 0.08, 0, h / 2, s * d / 2, f, { kante: 0 }); o.box('papier', 0.5, h, d, 0.08, s * w / 2, h / 2, 0, f, { kante: 0 }); } o.box('papier', w, 0.5, d, 0.08, 0, 0.3, 0, 0x8f7a5c, { kante: 0 }); o.box('papier', 0.4, h - 2, d - 1, 0.05, 6, h / 2, 0, 0xa8906c, { kante: 0 });
+  for (const [x, z, ry] of [[-13, 1, 0.2], [-9, -3, 0.42]]) { const q = o.at(x, z > 0 ? 1 : 2, z, ry); for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.2; q.box('gummi', 14, 0.7, 5.2, 0.1, 0, 0.4, 0, 0x2d3036, { ry: a, kante: 0 }).at(0, 0, 0); } }
+  for (let i = 0; i < 4; i++) o.geo('plastik', o.bau.cache('kabel', () => new THREE.TorusGeometry(5, 0.35, 5, 22)), 16 + (i % 2) * 0.8, 1.2 + i * 0.6, 2, 0x15161a, { rx: H, ry: i });
+  const l = o.at(0, 0, d / 2 + 2.2, 0, -0.22); l.geo('bild', rbox(w + 2, 1.2, (w + 2) * 296 / 1272 * 1.0, 0.1, 1, { pz: p, rest: px(774, 1228, 6, 6) }), 0, 0.6, 0); l.geo('bild', rbox(w + 2, 13.4, 1.4, 0.12, 1, { pz: p, rest: px(774, 1228, 6, 6) }), 0, 7.2, 0.2);
+}
+/** Handregler der Rennbahn mit Kabel. */
+export function handregler(o: Ort, f: number): void { o.box('plastik', 3.4, 2.4, 9.6, 1.1, 0, 1.3, 0, 0x202328, { kante: 2 }); o.box('plastik', 2.4, 1.7, 4, 0.7, 0, 2.6, -3.2, f, { kante: 2, rx: 0.2 }); o.geo('gummi', schlauch([[0, 1.2, 4.6], [0.6, 0.5, 8], [5, 0.4, 12], [11, 0.4, 9], [13, 0.4, 2], [20, 0.4, -2]], 0.28, [8, 16, 30][o.bau.s], [3, 4, 5][o.bau.s]), 0, 0, 0, 0x15161a, { fest: false }); }
+/** Hausschuhe. */
+export function hausschuh(o: Ort, f: number): void { const s = o.bau.s; o.geo('gummi', polster(8, 1.4, 18, 0.7, s, {}), 0, 0.7, 0, 0x2a241e); o.geo('stoff', polster(7.8, 4.6, 10, 2.2, s, { bauch: 0.6 }), 0, 3, 4, f, { rx: 0.14 }); o.geo('stoff', polster(6.6, 0.9, 15, 0.4, s, {}), 0, 1.7, -0.6, W.creme); }
+/** Lichterkette zwischen Punkten: Kabel mit kleinen warmen Lämpchen. */
+export function lichterkette(o: Ort, p: THREE.Vector3[], n: number): void { const k = new THREE.CatmullRomCurve3(p); o.geo('gummi', new THREE.TubeGeometry(k, Math.max(8, n * [0.5, 1, 2][o.bau.s]), 0.09, 3), 0, 0, 0, 0x1a1a1c, { fest: false, schatten: false }); for (let i = 0; i <= n; i++) { const q = k.getPointAt(i / n); o.kugel('leucht', 0.34, q.x, q.y - 0.4, q.z, new THREE.Color(5, 2.7, 1), { seg: [4, 6, 8][o.bau.s], fest: false }); } }

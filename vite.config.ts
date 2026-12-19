@@ -1,0 +1,6 @@
+import { defineConfig } from 'vite';
+export default defineConfig(({ mode }) => ({
+  base: mode === 'pages' ? '/loopline/' : '/',
+  server: { host: '0.0.0.0', port: 5190, strictPort: true, proxy: { '/ws': { target: 'ws://127.0.0.1:8791', ws: true } } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+}));

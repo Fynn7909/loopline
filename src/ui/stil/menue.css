@@ -1,0 +1,177 @@
+/* ---------- Startmenü ---------- */
+.menue{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1.1rem,5.5vh,3.6rem);padding:var(--o) var(--r) var(--u) var(--l)}
+.marke{width:min(38rem,88vw,118vh);color:var(--creme);overflow:visible}
+.marke .punkt{fill:var(--rot)}
+.spalte{display:flex;flex-direction:column;gap:.7rem;width:min(25rem,100%);transition:opacity .35s ease-out .1s,transform .35s var(--weich) .1s}
+.laden .spalte{opacity:0;transform:translateY(.8rem)}
+.namensfeld,.beitritt{position:relative;display:flex;align-items:center;min-height:max(48px,3.35rem);border-radius:var(--rund);background:var(--feld);box-shadow:inset 0 0 0 1px var(--linie)}
+.namensfeld span,.beitritt .rt{flex:none;padding-left:1.05rem;font-weight:600}
+.namensfeld span{width:5rem;color:var(--matt)}
+.namensfeld input{flex:1;min-width:0;align-self:stretch;padding:0 1rem 0 0;font-weight:600}
+#ui .namensfeld input:focus{outline:none;box-shadow:none}
+.namensfeld:focus-within{box-shadow:inset 0 0 0 2px var(--creme)}
+.namensfeld.fehlt{box-shadow:inset 0 0 0 2px var(--gelb)}
+.namensfeld input::placeholder{color:#97a3b0;font-weight:500}
+.beitritt{cursor:text}
+.beitritt .rt{flex:1}
+.zellen{position:relative;display:flex;gap:.3rem;margin-right:.35rem}
+.zellen i{position:relative;display:grid;place-items:center;width:2.05rem;height:2.5rem;font-style:normal;font-size:1.25rem;font-weight:700}
+.zellen i::after{content:"";position:absolute;left:.1rem;right:.1rem;bottom:.2rem;height:3px;border-radius:2px;background:rgba(247,244,237,.34)}
+.zellen.da i.dran::after{background:var(--gelb)}
+.codefeld{position:absolute;inset:-.3rem 0;width:100%;opacity:0;cursor:text}
+.beitritt:has(.codefeld:focus){box-shadow:inset 0 0 0 2px var(--creme)}
+.beitritt .knopf.haupt{width:max(44px,2.75rem);min-height:max(44px,2.75rem);margin-right:.3rem;padding:0;border-radius:calc(var(--rund) - .2rem);background:var(--tinte3)}
+.beitritt .haupt .kt{position:absolute;clip-path:inset(50%)}
+.beitritt .haupt .ende{position:static;width:100%;height:100%;margin:0;padding:0;clip-path:none;border-radius:0;background:none;color:var(--matt)}
+.beitritt .haupt.laeuft .ende::after{left:calc(50% - .6rem)}
+.beitritt.fertig .haupt{background:var(--gelb)}
+.beitritt.fertig .haupt .ende{color:var(--tinte)}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.menue .paar .knopf{padding:0 .9rem}
+.menue .paar .autobild{width:5.6rem;height:auto;margin:-.3rem -.5rem -.3rem 0}
+.menue .knopf.leise{display:none;margin:-.2rem 0}
+.hinweis{min-height:1.4rem;text-align:center;font-weight:600;color:#ffd676}
+.einladung .beitritt{background:none;box-shadow:none}
+.einladung .beitritt :is(.rt,.zellen){display:none}
+.einladung .beitritt .knopf.haupt{flex:1;min-height:max(52px,3.8rem);margin:0;padding:0 4.6rem 0 1.05rem;border-radius:var(--rund);background:var(--gelb)}
+.einladung .beitritt .haupt .kt{position:static;clip-path:none}
+.einladung .beitritt .haupt .ende{position:absolute;width:3.9rem;height:auto;margin:2px;padding-left:.75rem;clip-path:polygon(1.05rem 0,101% 0,101% 101%,0 101%);background:var(--tinte);color:var(--gelb);border-radius:0 calc(var(--rund) - 2px) calc(var(--rund) - 2px) 0}
+.einladung .knopf.leise{display:flex}
+.einladung .spalte>.knopf.haupt{order:0;min-height:max(44px,2.9rem);background:var(--feld);color:var(--creme);box-shadow:inset 0 0 0 1px var(--linie);font-size:1rem;font-weight:600;justify-content:center;padding:0 1rem}
+.einladung .spalte>.knopf.haupt .ende{display:none}
+.arbeitet .spalte>*{opacity:.75}
+
+/* ---------- Lobby ---------- */
+.lobby{display:grid;grid-template-columns:minmax(0,1fr);padding:var(--o) var(--r) var(--u) var(--l)}
+.rahmen{min-width:0;display:flex;flex-direction:column;gap:1.5rem;width:min(74rem,100%);max-height:100%;margin:auto;min-height:0}
+.lobbykopf{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.6rem}
+.codeblock{display:flex;flex-direction:column}
+.raumcode{font-size:3.5rem;line-height:1;font-weight:750;letter-spacing:.09em;margin-right:-.09em}
+.knoepfe{display:flex;flex-wrap:wrap;gap:.55rem}
+.knoepfe.rechts{margin-left:auto}
+.kopieren .ic:first-child{display:none}.kopieren.erledigt .ic{display:none}.kopieren.erledigt .ic:first-child{display:block;color:var(--gruen)}
+.kopieren .kt{min-width:6.2rem;text-align:left}
+.garagenknopf .autobild{width:5.2rem;height:auto;margin:-.2rem -.35rem -.2rem 0}
+.linkfeld{width:17rem;padding:0 .8rem;border-radius:var(--rund);background:var(--creme);color:var(--tinte)}
+.mitte{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:2.2rem;min-height:0}
+.titelzeile{display:flex;align-items:baseline;justify-content:space-between;min-height:1.6rem;margin-bottom:.7rem}
+.aufstellung{display:flex;flex-direction:column;min-height:0}.spuren{flex:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,1fr);border-radius:var(--rund);overflow:hidden;background:#1a222c}
+.spur{position:relative;display:flex;align-items:center;gap:.9rem;min-height:5rem;padding-right:1.1rem}
+/* Jeder Platz ist eine Fahrspur: Randlinie, in der Mitte der Schlitz. */
+.spur+.spur{box-shadow:inset 0 2px 0 rgba(247,244,237,.14)}
+.spur::before{content:"";position:absolute;left:1.7rem;right:0;bottom:.85rem;height:3px;background:#05080c;box-shadow:0 1px 0 rgba(247,244,237,.13)}
+.spur .streifen{align-self:stretch;width:1.7rem;margin-right:-.5rem;background:var(--f,#39434f);clip-path:polygon(0 0,100% 0,52% 100%,0 100%)}
+.spur.du{background:#2a3645}
+.bildplatz{position:relative;align-self:flex-end;margin-bottom:.5rem;flex:none;width:7.6rem;height:3.6rem}
+.bildplatz .autobild{width:100%;height:auto;display:block;transition:opacity .2s}
+.wer{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;padding:.1rem .5rem .1rem 0;margin-top:-.75rem}
+.name{font-size:1.15rem;font-weight:700;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto{font-size:.88rem;color:var(--matt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name.lang{font-size:1rem}.wz{display:flex;align-items:center;gap:.5rem;min-width:0;margin-top:.1rem}
+.marken{display:flex;gap:.35rem;flex:none}.marken:empty{display:none}
+.marken em{font-style:normal;font-size:.78rem;font-weight:650;padding:.05rem .4rem;border-radius:.3rem;background:rgba(247,244,237,.15)}
+.zustand{position:relative;display:flex;align-items:center;gap:.6rem;flex:none;font-size:.92rem;font-weight:600;color:var(--matt);padding-left:.6rem;margin-top:-.75rem}
+.lampe{width:.95rem;height:.95rem;border-radius:50%;background:#0a0f15;box-shadow:inset 0 0 0 2px #56616d;transition:background-color .2s}
+.spur.bereit .lampe{background:var(--gruen);box-shadow:none}.spur.bereit .zustand{color:var(--gruen)}
+.spur.getrennt .bildplatz{opacity:.4}.spur.getrennt .zustand{color:#ff9d8c}.spur.getrennt .lampe{background:#e5553f;box-shadow:none}
+.spur.frei .name{font-size:1rem;font-weight:550;color:#a3aeb9}.spur.frei :is(.bildplatz .autobild,.lampe){opacity:0}.spur.frei .bildplatz{width:0}
+.spur.frei .wer{flex:none}.spur.frei .streifen{background:none}
+.strecken{display:grid;grid-template-rows:repeat(3,1fr);gap:.6rem}
+.strecke{position:relative;display:flex;align-items:center;gap:1rem;min-height:5.2rem;padding:0;border-radius:var(--rund);overflow:hidden;text-align:left;background:#1a222c;transition:transform .16s var(--weich),background-color .16s}
+.strecke img{align-self:stretch;width:10.4rem;height:100%;min-height:5.2rem;object-fit:cover;object-position:50% 40%;flex:none;clip-path:polygon(0 0,100% 0,calc(100% - 1.1rem) 100%,0 100%);opacity:.72;transition:opacity .2s}
+.st{display:flex;flex-direction:column;gap:.25rem;padding-right:.9rem;min-width:0}
+.st b{font-size:1.08rem;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+.details{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .8rem;font-size:.85rem;color:var(--matt)}
+.stufe{display:inline-flex;gap:3px}.stufe i{width:.35rem;height:.8rem;border-radius:1px;background:rgba(247,244,237,.25);transform:skewX(-14deg)}.stufe i.an{background:var(--creme)}
+.strecke[aria-checked=true]{background:var(--creme);color:var(--tinte)}
+.strecke[aria-checked=true] img{opacity:1}.strecke[aria-checked=true] .details{color:#42505f}.strecke[aria-checked=true] .stufe i{background:rgba(16,26,39,.22)}.strecke[aria-checked=true] .stufe i.an{background:var(--rot)}
+.strecke:active:not([aria-disabled=true]){transform:scale(.985)}
+.strecke[aria-disabled=true]{cursor:default;opacity:.5}
+@media(hover:hover){.strecke[aria-checked=false]:not([aria-disabled=true]):hover{background:#2a3645}.strecke[aria-checked=false]:not([aria-disabled=true]):hover img{opacity:1}}
+.streckenwahl .wahl{margin-top:.6rem}
+.fuss{display:flex;align-items:center;gap:.8rem}
+.status{flex:1;min-width:0;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.status.gut{color:var(--gruen)}
+.fuss .knopf{flex:none}
+.fuss .bereit{min-height:max(48px,3.35rem);min-width:8.4rem}
+.bereit .ic{opacity:.35}
+.bereit[aria-pressed=true]{background:#0d6b4a;box-shadow:none}.bereit[aria-pressed=true] .ic{opacity:1}
+.bereit.haupt2{background:var(--gelb);color:var(--tinte);box-shadow:none}
+.lobby.laedt .rahmen{opacity:.75;transition:opacity .3s}
+
+/* ---------- Garage: Auto steht links bzw. oben frei ---------- */
+.feld{display:flex;flex-direction:column;gap:1rem;background:rgba(16,26,39,.93);border-radius:1.1rem;padding:1.3rem;min-height:0}
+.feld header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .9rem}
+.feld header p{font-size:.92rem;color:var(--matt)}
+.rollt{overflow:hidden auto;touch-action:pan-y;min-height:0;scrollbar-width:thin;scrollbar-color:#4a5a6b transparent;overscroll-behavior:contain}
+.garage .feld{position:absolute;right:var(--r);top:50%;width:min(26.500rem,44vw);max-height:calc(100% - var(--o) - var(--u));transform:translate(0,-50%);transition:transform .32s var(--weich)}
+.garage:not(.an) .feld{transform:translate(1.500rem,-50%)}
+.garage .rollt{display:flex;flex-direction:column;gap:1.1rem;margin:-.4rem;padding:.4rem}
+.autos{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.autowahl{display:flex;flex-direction:column;align-items:center;gap:.1rem;min-height:44px;padding:.7rem .4rem .6rem;border-radius:var(--rund);background:#1e2a38;font-size:.92rem;font-weight:600;transition:transform .16s var(--weich),background-color .16s}
+.autowahl .autobild{width:100%;max-width:10rem;height:auto}
+.autowahl[aria-checked=true]{background:var(--creme);color:var(--tinte)}
+.autowahl:active,.tupfer:active{transform:scale(.96)}
+.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:.55rem}
+.tupfer{display:grid;place-items:center;height:max(44px,2.8rem);padding:0;border-radius:.55rem;background:var(--f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:transform .16s var(--weich)}
+.tupfer .ic{opacity:0;stroke-width:3;color:#fff}.tupfer.hell .ic{color:var(--tinte)}
+.tupfer[aria-checked=true] .ic{opacity:1}
+.tupfer[aria-checked=true]{box-shadow:0 0 0 2px var(--tinte),0 0 0 4px var(--creme)}
+.frei{position:relative;display:flex;align-items:center;gap:.8rem;min-height:max(44px,2.8rem);font-weight:600;cursor:pointer;border-radius:.55rem}
+.frei input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.frei i{width:2.8rem;height:2rem;border-radius:.5rem;background:conic-gradient(from 90deg,#d63a28,#f4b92c,#57cf93,#1f9aa8,#2f6fd0,#c9547f,#d63a28)}
+.frei.gewaehlt i{background:var(--f);box-shadow:0 0 0 2px var(--tinte),0 0 0 4px var(--creme)}
+.frei:has(:focus-visible){outline:2.500px solid var(--creme);outline-offset:2px}
+.drehhinweis{position:absolute;left:calc((100% - min(26.500rem,44vw))/2);bottom:calc(var(--u) + .4rem);transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border-radius:var(--rund);background:rgba(16,26,39,.78);font-size:.9rem;font-weight:600;white-space:nowrap}
+.drehhinweis .ic{width:1.1rem;height:1.1rem}
+
+/* ---------- Einstellungen ---------- */
+.einstellungen,.pause{display:grid;place-items:center;padding:var(--o) var(--r) var(--u) var(--l)}
+.einstellungen .feld{width:min(54rem,100%);max-height:100%;background:rgba(16,26,39,.97);transition:transform .28s var(--weich)}
+.einstellungen:not(.an) .feld{transform:scale(.98)}
+.einstellungen header{align-items:center}
+.einstellungen header .knopf{margin:-.5rem -.5rem -.5rem auto}
+.rennhinweis{display:none}.einstellungen.rennen .rennhinweis{display:block}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:2.2rem;padding:.3rem;margin:-.3rem}
+.block{display:flex;flex-direction:column;min-width:0}
+.block>.klein{margin:.3rem 0 .6rem}
+.steuerung{margin-top:.8rem}
+.steuerung div{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:2.8rem;border-bottom:1px solid var(--linie)}
+.steuerung div:last-child{border:0}
+.steuerung dt{order:2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.3rem}.steuerung dd{font-weight:600;font-size:.95rem}
+.steuerung kbd{font:inherit;font-size:.85rem;font-weight:600;line-height:1.6rem;min-width:1.75rem;padding:0 .5rem;text-align:center;border-radius:.35rem;background:var(--tinte3)}
+.pause{place-items:center start;padding-left:max(4vw,var(--l))}
+.pause .feld{width:min(20rem,100%);gap:.65rem;transition:transform .28s var(--weich)}
+.pause:not(.an) .feld{transform:translateX(-1rem)}
+.pause header{margin-bottom:.4rem}
+.pause .sicher{background:var(--rot);box-shadow:none}
+
+/* ---------- kleine Bildschirme ---------- */
+@media(max-width:1000px) and (min-width:700px) and (min-height:481px){.mitte{gap:1.3rem}.bildplatz{width:6rem;height:2.9rem}.strecke img{width:7.4rem}.spur:not(.getrennt) .stand{position:absolute;clip-path:inset(50%)}}
+@media(max-width:699px){
+  .rahmen{gap:1rem;height:100%;margin:0 auto;max-width:34rem}
+  .mitte{grid-template-columns:minmax(0,1fr);gap:1.2rem;overflow:hidden auto;touch-action:pan-y;flex:1;align-content:start;scrollbar-width:none}
+  .raumcode{font-size:2.7rem}.codeblock{flex:1}.knoepfe.rechts{margin:0;order:3;width:100%}.knoepfe.rechts .garagenknopf{flex:1}
+  .spur{min-height:4rem;padding-right:.8rem;gap:.6rem}.bildplatz{width:5.4rem;height:2.6rem}.strecke,.strecke img{min-height:4.6rem}.strecke img{width:8rem}
+  .spur:not(.getrennt) .stand{position:absolute;clip-path:inset(50%)}
+  .fuss{flex-wrap:wrap}.status{flex:1 0 100%}.fuss .knopf{flex:1}.fuss .haupt{flex:1.6}.fuss .bereit{min-width:0}
+  .zwei{grid-template-columns:1fr;gap:1.500rem}
+  .garage .feld{left:var(--l);right:var(--r);top:auto;bottom:var(--u);width:auto;max-height:54%;transform:none}
+  .garage:not(.an) .feld{transform:translateY(1.500rem)}
+  .drehhinweis{left:50%;top:var(--o);bottom:auto}
+  .autos{grid-template-columns:repeat(4,1fr);gap:.4rem}.autowahl{padding:.5rem .15rem .45rem;font-size:.78rem;line-height:1.15}
+}
+@media(max-height:480px){
+  .menue{flex-direction:row;gap:clamp(1.500rem,5vw,4rem)}.marke{width:min(42vw,26rem)}.spalte{width:min(23rem,46vw);gap:.45rem}.menue .hinweis{min-height:1.2rem;font-size:.9rem;line-height:1.2}
+  .schleier::before{background:rgba(16,26,39,.74)}
+  #ui{--o:max(.6rem,env(safe-area-inset-top));--u:max(.6rem,env(safe-area-inset-bottom))}
+  .rahmen{gap:.6rem;height:100%}.lobbykopf{align-items:center;gap:.6rem 1rem}.codeblock{flex-direction:row;align-items:center;gap:.6rem}.raumcode{font-size:2rem}
+  .mitte{gap:1.2rem;flex:1;overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}.titelzeile{margin-bottom:.3rem;min-height:1.3rem}#ui .lobby h2{font-size:1rem}
+  .spur{min-height:3.05rem;gap:.6rem}.bildplatz{width:4.9rem;height:2.3rem}.name{font-size:1rem}.auto{font-size:.8rem;line-height:1.15}.spur::before{bottom:.3rem}.wer,.zustand{margin-top:-.35rem}
+  .strecken{gap:.35rem}.strecke,.strecke img{min-height:44px}.strecke img{width:5.4rem}.st b{font-size:.95rem}.st{gap:.05rem}.details{font-size:.78rem}.streckenwahl .wahl{margin-top:.1rem}
+  .fuss .knopf.haupt,.fuss .bereit{min-height:44px}.fuss{gap:.6rem}.status{font-size:.92rem}
+  .feld{padding:.9rem;gap:.6rem}.garage .feld{width:min(25rem,48vw)}.drehhinweis{left:calc((100% - min(25rem,48vw))/2)}
+  .autos{grid-template-columns:repeat(4,1fr);gap:.35rem}.autowahl{padding:.4rem .1rem;font-size:.74rem;line-height:1.15}.garage .rollt{gap:.7rem}.palette{gap:.4rem}
+  .pause{place-items:start}.pause .feld{width:17rem;gap:.45rem}.pause header{margin:0}
+  .knopf.haupt{min-height:44px}.zwei{gap:1.500rem}
+}

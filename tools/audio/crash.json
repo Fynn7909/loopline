@@ -1,0 +1,6 @@
+{"name":"crash","says":"a toy car tumbling","dur":2.6,"space":"room","layers":[
+{"sound":"knock/plastic","gain":0,"at":0},
+{"sound":"dice/roll","gain":-3,"at":0.12,"pitch":-2},
+{"sound":"dice/roll","gain":-6,"at":0.7,"seed":3,"pitch":2,"lowpass":6000},
+{"sound":"land/heavy","gain":-8,"at":1.1,"pitch":-4,"lowpass":900},
+{"sound":"dice/roll","gain":-9,"at":1.6,"seed":5,"pitch":4}]}

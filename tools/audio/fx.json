@@ -1,0 +1,21 @@
+{"sounds":[
+{"name":"bump","want":"a plastic knock","sound":"knock/plastic"},
+{"name":"land","want":"a soft thump","sound":"thump/soft"},
+{"name":"respawn","want":"a small dry wooden tick","sound":"tick/wood"},
+{"name":"squeal","want":"tyre screech","sound":"tyres/screech"},
+{"name":"lane","want":"a quick swish","sound":"flick/thin"},
+{"name":"takeoff","want":"a quick whoosh","sound":"whoosh/fast"},
+{"name":"fanfare","want":"a short win fanfare","sound":"win/fanfare"},
+{"name":"crow","want":"a crow cawing","sound":"crow/caw"},
+{"name":"robin","want":"a robin chirping","sound":"chirp/robin","n":3},
+{"name":"amb_fire","want":"a small fire crackling quietly","sound":"fire/small"},
+{"name":"amb_clock","want":"a mechanical clock ticking","sound":"clock/ticktock"},
+{"name":"amb_murmur","want":"murmuring voices","sound":"cafe/busy"},
+{"name":"amb_waves","want":"small waves breaking on a sandy beach","sound":"waves/sand"},
+{"name":"amb_wind","want":"wind blowing over open land","sound":"wind/open"},
+{"name":"cheer","want":"a crowd cheering","sound":"crowd/cheer"},
+{"name":"note_c2","want":"a single soft note","sound":"note/felt_piano","pitch":"C2","dur":4},
+{"name":"note_c3","want":"a single soft note","sound":"note/felt_piano","pitch":"C3","dur":4},
+{"name":"note_c4","want":"a single soft note","sound":"note/felt_piano","pitch":"C4","dur":3.5},
+{"name":"note_c5","want":"a single soft note","sound":"note/felt_piano","pitch":"C5","dur":3}
+]}

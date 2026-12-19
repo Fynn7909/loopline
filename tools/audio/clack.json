@@ -1,0 +1,3 @@
+{"name":"clack","says":"a plastic track joint clack","dur":0.12,"space":"dry","layers":[
+{"sound":"knock/plastic","cut":[0,0.08],"pitch":3,"lowpass":3200,"gain":0,"decay":0.04},
+{"sound":"thump/soft","pitch":2,"gain":-6,"decay":0.05}]}

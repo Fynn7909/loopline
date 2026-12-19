@@ -1,0 +1,140 @@
+/* ---------- Rennanzeige: nur Ecken, Bildmitte und oberes Mittelfeld bleiben frei ---------- */
+.rennen{text-shadow:0 1px 3px rgba(8,13,20,.75)}
+/* Dunkle Ecken statt Kästen, damit Schrift auch über hellem Teppich lesbar ist. */
+.schatten{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(10,16,25,.62),rgba(10,16,25,.4) 7rem,rgba(10,16,25,.14) 11rem,transparent 15rem),linear-gradient(to top,rgba(10,16,25,.5),rgba(10,16,25,.2) 8rem,transparent 14rem)}
+.ecke{position:absolute;display:flex;flex-direction:column}
+.ol{left:calc(var(--l) + .3rem);top:var(--o)}.or{right:calc(var(--r) + .3rem);top:calc(var(--o) + .3rem);align-items:flex-end}.ur{right:calc(var(--r) + .3rem);bottom:var(--u);align-items:flex-end}
+.was{font-size:.9rem;font-weight:600;color:#e4e8ec}
+.platz{display:flex;align-items:baseline;line-height:1}
+.platzzahl{display:inline-block;font-size:4.4rem;font-weight:750;letter-spacing:-.04em;min-width:.62em}
+.von{color:#e4e8ec;font-weight:600}.platz .von{font-size:1.5rem}
+.rundenzeile,.beste{display:flex;align-items:baseline;gap:.5rem;font-size:1.1rem;font-weight:700}
+.wert{font-weight:700}
+.zeit{font-size:2.1rem;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.beste .wert{min-width:4.2rem;text-align:right}
+.tempo{display:flex;align-items:baseline;gap:.4rem;line-height:1}
+.tempozahl{font-size:3.4rem;font-weight:750;letter-spacing:-.04em;min-width:1.9em;text-align:right}
+/* Haftung als Schlitz: füllt sich, je näher der Abflug ist */
+.grenze{width:10rem;height:5px;margin-top:.5rem;border-radius:3px;overflow:hidden;background:rgba(10,16,25,.75);box-shadow:0 0 0 1px rgba(247,244,237,.3)}
+.grenze i{display:block;height:100%;background:var(--creme);transform:scaleX(0);transform-origin:100% 50%}
+.heiss .grenze i{background:#ff5b42}
+.grenztext{margin-top:.25rem;color:#ffb3a5;font-weight:700;opacity:0;transition:opacity .14s}.heiss .grenztext{opacity:1}
+.gefahrenrand{position:absolute;inset:0;opacity:0;background:linear-gradient(90deg,rgba(214,58,40,.5),transparent 8%,transparent 92%,rgba(214,58,40,.5))}
+.karte{position:absolute;left:var(--l);bottom:var(--u);width:11.5rem;height:11.5rem}
+.karte svg{width:100%;height:100%;overflow:visible}
+.karte path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.karte .rand{stroke:rgba(10,16,25,.72);stroke-width:7}.karte .bahn{stroke:#e9ebec;stroke-width:2.2}.karte .ziel{stroke:var(--gelb);stroke-width:2.6}
+.punkt{position:absolute;inset:0;will-change:transform;--f:#fff}
+.punkt i{position:absolute;left:-.4rem;top:-.4rem;width:.8rem;height:.8rem;border-radius:50%;background:var(--f);box-shadow:0 0 0 2px var(--tinte)}
+.punkt.ich{z-index:2}.punkt.ich i{left:-.52rem;top:-.52rem;width:1.04rem;height:1.04rem;box-shadow:0 0 0 2.5px var(--creme),0 0 0 4px var(--tinte)}
+
+/* ---------- Ampel ---------- */
+.ampel{position:absolute;left:50%;top:var(--o);display:flex;gap:.7rem;padding:.7rem .9rem;border-radius:1.2rem;background:#0c121a;opacity:0;visibility:hidden;transform:translate(-50%,-1.2rem);transition:opacity .2s ease-out,transform .24s ease-in,visibility 0s .24s}
+.ampel.an{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s ease-out,transform .3s var(--weich),visibility 0s}
+.ampel i{position:relative;width:clamp(2.6rem,8.6vh,5.2rem);aspect-ratio:1;border-radius:50%;background:#232c37;box-shadow:inset 0 .2rem .5rem rgba(0,0,0,.7)}
+.ampel i::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 42% 36%,#ff8d76,#f03a22 46%,#b8200f);opacity:0;transition:opacity .06s linear}
+.ampel i.an::after{opacity:1}
+.ampel.los i::after{background:radial-gradient(circle at 42% 36%,#b6ffd4,#35d07f 46%,#128a4d)}
+
+/* ---------- Kurze Meldungen: eine Bande ---------- */
+.band{position:absolute;left:50%;top:12.500%;padding:.35rem 2.2rem .45rem;font-size:clamp(1.5rem,4.6vh,2.7rem);font-weight:750;letter-spacing:-.025em;line-height:1.15;white-space:nowrap;background:var(--tinte);color:var(--creme);clip-path:polygon(1.1rem 0,100% 0,calc(100% - 1.1rem) 100%,0 100%);opacity:0;visibility:hidden;transform:translate(-56%,0);transition:opacity .18s ease-out,transform .18s ease-in,visibility 0s .18s}
+.band.an{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .16s ease-out,transform .3s var(--weich),visibility 0s}
+.band.good{background:var(--gelb);color:var(--tinte)}.band.bad{background:#c62f1e}
+.abflug,.ziel:is(div){position:absolute;left:50%;bottom:calc(var(--u) + 1rem);transform:translate(-50%,.6rem);display:flex;flex-direction:column;align-items:center;padding:.6rem 1.1rem .75rem;border-radius:var(--rund);background:rgba(16,26,39,.9);text-shadow:none;font-weight:600;opacity:0;visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-in,visibility 0s .18s}
+.abflug.an,.ziel.an:is(div){opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .18s ease-out,transform .28s var(--weich),visibility 0s}
+.abflug b{font-size:1.15rem}.abflug span{font-size:.95rem;color:var(--matt)}
+.frist{align-self:stretch;height:4px;margin-top:.5rem;border-radius:2px;overflow:hidden;background:rgba(247,244,237,.2)}
+.frist i{display:block;height:100%;background:var(--gelb);transform:scaleX(0);transform-origin:0 50%}
+.abflug.an .frist i{animation:frist 2s linear forwards}
+@keyframes frist{to{transform:scaleX(1)}}
+.netz{top:calc(var(--o) + .2rem)}
+
+/* ---------- Vorstellung vor dem Start ---------- */
+.intro::before{content:"";position:absolute;inset:auto 0 0;height:56%;background:linear-gradient(transparent,rgba(10,16,25,.86))}
+.tafel{position:absolute;left:calc(var(--l) + 1.4rem);right:calc(var(--r) + 1.4rem);bottom:calc(var(--u) + 1.8rem)}
+#ui .intro h2{font-size:clamp(2.3rem,8.5vh,5.4rem);font-weight:750;letter-spacing:-.035em;line-height:1.02;margin-bottom:1.1rem}
+.tafel p{font-size:1.2rem;font-weight:650;color:var(--gelb);margin-bottom:.3rem}
+.tafel ul{display:flex;flex-wrap:wrap;gap:.6rem 2rem}
+.tafel li{display:grid;grid-template-columns:auto 1fr;column-gap:.75rem;align-items:center}
+.tafel li i{grid-row:1/3;width:.95rem;height:2.5rem;clip-path:polygon(35% 0,100% 0,65% 100%,0 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.tafel li b{font-size:1.12rem;font-weight:700;line-height:1.2}.tafel li span{font-size:.9rem;color:#d3dae1;line-height:1.2}
+.intro .tafel{transform:translateY(1rem);transition:transform .35s var(--weich)}.intro.an .tafel{transform:none}
+
+/* ---------- Ergebnis ---------- */
+.ergebnis::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,16,25,.82),rgba(10,16,25,.6) 13%,transparent 27%,transparent 56%,rgba(10,16,25,.6) 72%)}
+.ergebniskopf{text-shadow:0 1px 4px rgba(8,13,20,.8);position:absolute;left:0;right:0;top:calc(var(--o) + .6rem);text-align:center}
+#ui .ergebniskopf h2{font-size:clamp(1.9rem,6.5vh,4rem);font-weight:750;letter-spacing:-.035em;line-height:1.05}
+.ergebniskopf p{font-weight:600;margin-top:.2rem}
+.ergebnis .unten{position:absolute;left:50%;bottom:var(--u);transform:translate(-50%,0);width:min(70rem,calc(100% - var(--l) - var(--r)));display:grid;grid-template-columns:minmax(0,1fr) 17rem;gap:1.4rem;align-items:center;padding:.7rem 1.1rem .7rem .5rem;border-radius:1.1rem;background:rgba(16,26,39,.93);transition:transform .34s var(--weich)}
+.ergebnis:not(.an) .unten{transform:translate(-50%,1.4rem)}
+.ergebnis table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ergebnis th{font-size:.82rem;font-weight:600;color:var(--matt);text-align:left;padding:.15rem .5rem .3rem}
+.ergebnis td{height:2.35rem;padding:0 .5rem;font-weight:600;white-space:nowrap}
+.ergebnis tbody tr{box-shadow:inset 0 1px 0 var(--linie)}
+.ergebnis .p{width:3.9rem;text-align:center}.ergebnis td.p{font-size:1.15rem;font-weight:750}
+.ergebnis .z{text-align:right;width:9.6rem}.ergebnis .b{width:7.2rem}.ergebnis .a{width:5.2rem}.ergebnis .r{width:5.4rem;text-align:center}
+.ergebnis small{font-size:.82rem;font-weight:600;color:var(--matt);margin-left:.45rem}
+.fahrer{display:flex;align-items:center;gap:.65rem;min-width:0}.fahrer b{overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.farbe{flex:none;width:.55rem;height:1.4rem;margin:0 .15rem;border-radius:2px;transform:skewX(-12deg);box-shadow:0 0 0 1px rgba(16,26,39,.45)}
+.ergebnis tr.ich td{background:var(--creme);color:var(--tinte)}.ergebnis tr.ich td:first-child{border-radius:.5rem 0 0 .5rem}.ergebnis tr.ich td:last-child{border-radius:0 .5rem .5rem 0}.ergebnis tr.ich td:not(:last-child){box-shadow:1px 0 0 var(--creme)}.ergebnis tr.ich small{color:#4b5967}
+.nicht{color:#ffb3a5}.ich .nicht{color:#a82616}.schnell{color:var(--gelb)}.ich .schnell{color:#8a5a00}
+.kurz{display:none}
+.ergebnis tr.fort td{opacity:.5}
+.will{display:inline-grid;place-items:center;width:1.55rem;height:1.55rem;border-radius:50%;box-shadow:inset 0 0 0 2px #66727f;vertical-align:middle}.will .ic{width:1.05rem;height:1.05rem;stroke-width:3;opacity:0}
+.will.ja{background:#0d7a52;box-shadow:none;color:#fff}.will.ja .ic{opacity:1}.will.weg{visibility:hidden}
+.tun{display:flex;flex-direction:column;gap:.55rem}
+.tun .status{flex:none;font-size:.95rem}
+.tun .paar:has([hidden]){grid-template-columns:1fr}
+.knopf.haupt.gesetzt{background:#0d6b4a;color:var(--creme)}.gesetzt .ende{color:var(--gruen)}
+
+/* ---------- Touch ---------- */
+.touchfeld{position:absolute;inset:0;display:none}
+.touch [data-ansicht=race] .touchfeld{display:block}
+.touchfeld>*{pointer-events:auto;touch-action:none}
+.lenkflaeche{position:absolute;left:0;bottom:0;width:min(40%,24rem);height:min(62%,21rem)}
+.pfeile{position:absolute;left:calc(var(--l) + .2rem);bottom:calc(var(--u) + .5rem);display:flex;gap:.9rem}
+.spurpfeil,.pedal,.rundknopf{display:grid;place-items:center;background:rgba(16,26,39,.62);box-shadow:inset 0 0 0 2px rgba(247,244,237,.5);color:var(--creme)}
+.spurpfeil{width:clamp(4.2rem,20vh,6.2rem);aspect-ratio:1;border-radius:1.5rem}.spurpfeil .ic{width:48%;height:48%;pointer-events:none}
+.pedale{position:absolute;right:calc(var(--r) + .1rem);bottom:calc(var(--u) + .3rem);display:flex;align-items:flex-end;gap:.9rem}
+.pedal{font-weight:700;border-radius:1.5rem;transition:transform .08s ease-out}
+.gas{width:clamp(6rem,29vh,9rem);height:clamp(7.2rem,36vh,11rem);font-size:1.25rem}.bremse{width:clamp(5rem,21vh,6.6rem);height:clamp(5rem,23vh,7rem);font-size:1rem}
+.gas.an{background:var(--gelb);color:var(--tinte);box-shadow:none;transform:scale(.97)}.bremse.an{background:var(--rot);box-shadow:none;transform:scale(.97)}.spurpfeil.an{background:var(--creme);color:var(--tinte);transform:scale(.97)}
+.obenrechts{position:absolute;right:var(--r);top:var(--o);display:flex;gap:.6rem}
+#ui .rundknopf{width:max(46px,3rem);height:max(46px,3rem);border-radius:var(--rund);background:rgba(16,26,39,.72);box-shadow:inset 0 0 0 1px rgba(247,244,237,.35)}
+/* Mit Daumen unten wandern Karte und Tempo nach oben, jede Gruppe auf eigenem dunklen Grund wie die Knöpfe daneben. */
+.touch .schatten{display:none}
+.touch .ecke{background:rgba(14,22,33,.76);border-radius:var(--rund);padding:.4rem .75rem;min-height:max(46px,3rem);justify-content:center;top:var(--o)}
+.touch .ol{left:var(--l)}.touch .or{right:calc(var(--r) + 2*max(46px,3rem) + 1.2rem)}
+.touch .ur{right:auto;left:calc(var(--l) + 7.7rem);bottom:auto;align-items:flex-start}
+.touch .platzzahl{font-size:3rem}.touch .zeit{font-size:1.5rem}.touch .beste{font-size:.95rem}.touch .was{font-size:.82rem}
+.touch .tempozahl{font-size:2rem;min-width:1.85em}.touch .tempo{gap:.3rem}.touch .grenze{width:6.4rem;margin-top:.3rem}
+.touch .grenztext{display:none}.touch .heiss{box-shadow:inset 0 0 0 2px #ff5b42}
+.touch .karte{left:var(--l);bottom:auto;top:calc(var(--o) + 6.6rem);width:8.5rem;height:8.5rem}
+.hochkant{top:auto;bottom:calc(var(--u) + 9.6rem);padding:.5rem .5rem .5rem 1rem}
+@media(orientation:portrait) and (max-width:600px){.touch [data-ansicht=race] .hochkant.zeig{pointer-events:auto;opacity:1;visibility:visible;transform:translate(-50%,0)}}
+
+@media(max-height:480px){
+  .touch .platzzahl,.platzzahl{font-size:2.1rem}.platz .von{font-size:1.05rem}.touch .ecke{padding:.25rem .6rem}.zeit{font-size:1.5rem}.rundenzeile{font-size:1rem}.beste{font-size:.95rem}.was{font-size:.82rem}
+  .touch .ur{left:calc(var(--l) + 6.4rem)}.touch .tempozahl{font-size:1.6rem}
+  .touch .karte{top:calc(var(--o) + 4.5rem);width:6rem;height:6rem}.touch .karte .punkt i{scale:.85}
+  .lenkflaeche{height:58%}.pfeile{left:var(--l);gap:.6rem}
+  .band{top:22%}.tafel{bottom:calc(var(--u) + .6rem)}#ui .intro h2{margin-bottom:.6rem}
+  [data-ansicht=results] .toast{top:calc(var(--o) + 2.5rem)}
+  .ergebniskopf{top:var(--o);display:flex;justify-content:center;align-items:baseline;gap:.8rem}#ui .ergebniskopf h2{font-size:1.5rem}
+  .ergebnis .unten{grid-template-columns:minmax(0,1fr) 12.5rem;gap:.8rem;padding:.35rem .6rem .35rem .3rem}.ergebnis td{height:1.65rem;font-size:.92rem;padding:0 .35rem}.ergebnis th{font-size:.74rem;padding:0 .35rem .1rem}
+  .ergebnis .p{width:3rem}.ergebnis .z{width:7.6rem}.ergebnis .b{width:5.6rem}.ergebnis .a{width:4rem}.ergebnis .r{width:4.4rem}.farbe{height:1.1rem}.will{width:1.3rem;height:1.3rem}
+  .tun{gap:.35rem}.tun .status{font-size:.82rem;line-height:1.15}.tun .haupt{font-size:.98rem;padding-right:3.6rem}.tun .ende{width:3.1rem}.tun .knopf.neben{font-size:.86rem;padding:0 .5rem;gap:.35rem}.tun .paar{gap:.4rem}
+}
+@media(max-width:699px){
+  .ergebnis .unten{grid-template-columns:minmax(0,1fr);padding:.8rem;gap:.8rem}.ergebnis .a,.ergebnis td.z small{display:none}.ergebnis td,.ergebnis th{padding-left:.25rem;padding-right:.25rem}.ergebnis td{height:2.8rem;font-size:.95rem}
+  .ergebnis .p{width:2.3rem}.ergebnis .z{width:4.5rem;white-space:normal}.ergebnis .b{width:4.4rem}.ergebnis .r{width:2.1rem}.ergebnis th.r,.ergebnis th.p{font-size:0}.ergebnis th{vertical-align:bottom}
+  .fahrer{flex-wrap:wrap;row-gap:0;gap:0 .5rem;position:relative;padding-left:1.1rem}.fahrer .farbe{position:absolute;left:0;top:.45rem}.fahrer b{flex:1 0 100%;line-height:1.2}.ergebnis .kurz{display:block;margin:0;line-height:1.2}
+  .touch .karte{top:calc(var(--o) + 6.6rem);width:7rem;height:7rem}.touch .ur{left:var(--l);top:calc(var(--o) + 14.2rem)}.touch .or{right:var(--r);top:calc(var(--o) + 3.8rem)}
+ .tafel ul{flex-direction:column}.tafel{left:var(--l);right:var(--r)}#ui .intro h2{font-size:2.4rem}
+  [data-ansicht=race] :is(.toast,.trennung,.netz){top:calc(var(--o) + 18.4rem)}
+  .ampel{top:calc(var(--o) + 8.6rem);left:64%}.ampel i{width:3.4rem}.band{top:34%;font-size:1.7rem}.abflug,.ziel:is(div){bottom:calc(var(--u) + 9.8rem);width:max-content;max-width:calc(100% - 2rem)}
+  .lenkflaeche{width:48%;height:34%}.pedale{gap:.5rem}.pfeile{gap:.5rem}.spurpfeil{width:4.4rem}.gas{width:6rem;height:8rem}.bremse{width:4.6rem;height:5.4rem;font-size:.92rem}
+}
+
+/* Reißt die Verbindung ab, zählt nur diese eine Meldung. */
+#ui:has(.trennung.an) :is(.netz,.band){opacity:0}
