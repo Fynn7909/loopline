@@ -1,0 +1,39 @@
+/* Das Aussehen der Oberfläche kommt aus den 3D-Teilen. Hier stehen nur die durchsichtigen Bedienflächen, Zettel und Touch-Knöpfe. */
+#ui{--rot:#e2401b;--gelb:#ffc629;--blau:#0f6fb5;--tinte:#1c2440;--papier:#f3ead2;--l:max(1rem,env(safe-area-inset-left));--r:max(1rem,env(safe-area-inset-right));--o:max(.9rem,env(safe-area-inset-top));--u:max(1rem,env(safe-area-inset-bottom))}
+#ui [hidden]{display:none!important}
+.ansicht{position:absolute;inset:0;visibility:hidden}.ansicht.an:not(.drunter){visibility:visible}
+.griff{position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:none;color:transparent;font:16px sans-serif;cursor:pointer;-webkit-appearance:none;appearance:none;border-radius:.6rem;outline:0}
+.ansicht.an:not([inert])>.griff{pointer-events:auto}
+.griff[aria-disabled=true]{cursor:default}
+input.griff[type=text]{cursor:text;caret-color:transparent;-webkit-user-select:text;user-select:text}input.griff::selection{background:transparent;color:transparent}
+input.griff[type=color],input.griff[type=range]{opacity:0}
+input.griff[type=range]{touch-action:none}input.griff[type=range]::-webkit-slider-thumb{width:15%;height:100%}
+/* Auswahl mit Tastatur und Controller: gestrichelter Ausschneiderand */
+.griff:focus-visible:not([type=text]),.mit-pad .griff:focus{outline:4px dashed #fff;outline-offset:3px;filter:drop-shadow(0 0 2px #1c2440) drop-shadow(0 0 1px #1c2440)}
+input.griff[type=range]:focus-visible,input.griff[type=color]:focus-visible,.mit-pad input.griff:focus{opacity:1}
+input.griff[type=range]::-webkit-slider-runnable-track{background:none}input.griff[type=range]::-webkit-slider-thumb{-webkit-appearance:none;opacity:0}input.griff[type=range]::-moz-range-track{background:none}input.griff[type=range]::-moz-range-thumb{opacity:0}
+input.griff[type=color]::-webkit-color-swatch-wrapper,input.griff[type=color]::-webkit-color-swatch{opacity:0}
+.hilfsfeld{position:fixed;top:0;left:0;opacity:0;-webkit-user-select:text;user-select:text}
+.nurhoeren{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Handgeschriebene Zettel für Hinweise */
+.zettel{position:absolute;left:50%;top:calc(var(--o) + .4rem);width:max-content;max-width:min(44rem,calc(100% - 2rem));padding:.55rem 1.5rem .5rem;border:0;font:clamp(1.25rem,1rem + 1vw,1.9rem)/1.15 Gochi,cursive;text-align:center;color:var(--tinte);background:var(--papier);clip-path:polygon(0 0,6px 14%,0 28%,6px 42%,0 56%,6px 70%,0 85%,6px 100%,calc(100% - 6px) 100%,100% 85%,calc(100% - 6px) 70%,100% 56%,calc(100% - 6px) 42%,100% 28%,calc(100% - 6px) 14%,100% 0);visibility:hidden;transform:translate(-50%,-140%) rotate(-3deg);transition:transform .22s ease-in,visibility 0s .22s}
+.zettel.an{visibility:visible;transform:translate(-50%,0) rotate(-1deg);transition:transform .38s cubic-bezier(.2,1.3,.4,1),visibility 0s}
+.zettel.schlecht{background:var(--rot);color:#fff}.trennung{background:var(--gelb);top:calc(var(--o) + 4.2rem)}
+.hochkant{top:auto;bottom:calc(var(--u) + 14rem);transform:translate(-50%,40%) rotate(2deg)}.hochkant.an{pointer-events:auto}
+[data-ansicht=race] .toast{top:calc(var(--o) + 5.5rem)}
+.gefahrenrand{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 clamp(3rem,14vh,9rem) rgba(226,50,20,.85)}
+
+/* Touch: dicke Plastikknöpfe */
+.touchfeld{position:absolute;inset:0;display:none}.touch [data-ansicht=race] .touchfeld{display:block}#ui.menue-offen .touchfeld{display:none!important}.touchfeld>*{pointer-events:auto;touch-action:none}
+.lenkflaeche{position:absolute;left:0;bottom:0;width:min(40%,24rem);height:min(58%,21rem)}
+.pfeile{position:absolute;left:calc(var(--l) + .2rem);bottom:calc(var(--u) + .5rem);display:flex;gap:.9rem}
+.spurpfeil,.pedal,.rundknopf{--k:#fff8e8;--s:#b9ac88;display:grid;place-items:center;border:0;color:var(--tinte);background:linear-gradient(160deg,rgba(255,255,255,.35),transparent 45%) var(--k);box-shadow:0 .42rem 0 var(--s),0 .7rem .9rem rgba(20,14,6,.4);opacity:.9;font-family:Bowlby,sans-serif;transition:transform .07s,box-shadow .07s}
+.spurpfeil{width:clamp(4rem,19vh,6rem);aspect-ratio:1;border-radius:1.2rem}.spurpfeil .ic{width:52%;height:52%;pointer-events:none}
+.ic{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.ic .voll{fill:currentColor;stroke:none}
+.pedale{position:absolute;right:calc(var(--r) + .1rem);bottom:calc(var(--u) + .3rem);display:flex;align-items:flex-end;gap:.9rem}
+.pedal{border-radius:1.3rem;color:#fff}.gas{--k:#e2401b;--s:#8f2410;width:clamp(5.8rem,28vh,9rem);height:clamp(7rem,34vh,11rem);font-size:1.5rem}.bremse{--k:#0f6fb5;--s:#0a4571;width:clamp(4.8rem,20vh,6.6rem);height:clamp(4.8rem,22vh,7rem);font-size:.95rem}
+.spurpfeil.an,.pedal.an,.rundknopf:active{transform:translateY(.34rem);box-shadow:0 .08rem 0 var(--s),0 .15rem .3rem rgba(20,14,6,.4);opacity:1}
+.obenrechts{position:absolute;right:var(--r);top:var(--o);display:flex;gap:.6rem}.rundknopf{width:max(46px,3rem);height:max(46px,3rem);border-radius:.9rem;padding:0;cursor:pointer}
+@media(orientation:portrait){.lenkflaeche{width:48%;height:32%}.pedale{gap:.5rem}.pfeile{gap:.5rem}.spurpfeil{width:4.2rem}.gas{width:5.8rem;height:7.6rem;font-size:1.2rem}.bremse{width:4.4rem;height:5rem;font-size:.8rem}}
+@media(prefers-reduced-motion:reduce){.zettel,.zettel.an{transition:none}}

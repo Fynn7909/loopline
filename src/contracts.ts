@@ -96,7 +96,6 @@ export interface UiActions {
   profile(p: { name?: string; car?: CarId; color?: string }): void;
   ready(on: boolean): void; host(o: { track?: string; laps?: number }): void; start(): void;
   again(on: boolean): void; toLobby(): void;
-  garage(open: boolean): void;
   settings(s: Settings): void;
   sound(s: UiSound): void;
   /** Touch-Knöpfe. */
@@ -109,6 +108,8 @@ export interface Hud {
   crashed: boolean; finished: boolean; stalled: boolean; camera: string;
   /** Karte: Anteil der Runde 0…1 je Spieler. */
   dots: { at: number; color: string; me: boolean }[];
+  /** Startplätze in der Reihenfolge des Rennens, Führender zuerst. */
+  order: number[];
 }
 export interface ResultRow extends Standing { name: string; color: string; car: CarId; me: boolean }
 export type Screen = 'menu' | 'lobby' | 'intro' | 'race' | 'results';
@@ -118,7 +119,6 @@ export interface Ui {
   busy(on: boolean): void; error(text: string): void; toast(text: string): void;
   connection(s: 'online' | 'reconnecting' | 'lost'): void;
   room(r: RoomInfo, you: number): void;
-  profile(p: { name: string; car: CarId; color: string }): void;
   intro(track: string, laps: number, players: PlayerInfo[]): void;
   /** -1 = Ampel aus, 0…3 rote Lampen, 4 = Grün. */
   lights(n: number): void;
@@ -127,6 +127,14 @@ export interface Ui {
   results(rows: ResultRow[]): void;
   /** Große kurze Meldung: „Frühstart!“, „Letzte Runde“. */
   banner(text: string, tone?: 'good' | 'bad' | 'plain'): void;
+  /** Eigener Zieleinlauf: Platz und Gesamtzeit. */
+  finish(place: number, time: number): void;
+  /** Pro Bild vor dem Zeichnen: bewegt Menüs und Rennanzeige, stellt in den Menüs die Kamera. Liefert den Punkt, auf den scharf gestellt wird. */
+  frame(dt: number): THREE.Vector3;
+  /** Pro Bild nach dem Zeichnen: legt die Rennanzeige über das Bild. */
+  overlay(): void;
+  /** Ladebild zeigen oder wegnehmen. */
+  cover(on: boolean): void;
   /** Esc im Rennen. */
   toggleMenu(): void;
   /** Liegt gerade ein Menü über dem Spiel? Dann fährt das Auto nicht mit. */

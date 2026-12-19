@@ -1,13 +1,10 @@
-Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Schriften der Oberfläche, alle unter der SIL Open Font License 1.1 (https://openfontlicense.org), Quelle: https://github.com/google/fonts
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at:
-https://openfontlicense.org
+bowlby.ttf: Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk), with Reserved Font Names "Bowlby", "Bowlby One" and "Bowlby One SC". Unverändert.
+gochi.ttf: Copyright (c) 2011, Huerta Tipografica (www.huertatipografica.com.ar), with Reserved Font Names "Gochi" and "Gochi Hand". Unverändert.
+gothic.ttf: Copyright 2020 The League Gothic Project Authors (https://github.com/theleagueof/league-gothic). Unverändert.
+rubik.ttf: Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik). Teilmenge mit lateinischen Zeichen.
 
-Hinweis: inter.woff2 ist eine Teilmenge (lateinische Zeichen, Strichstärke 400 bis 750)
-der Schrift Inter 4.001, sonst unverändert.
-
------------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------
 

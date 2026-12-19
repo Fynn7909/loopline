@@ -11,7 +11,7 @@ export function svg(text: string, cls = ''): SVGSVGElement {
   if (cls) s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false'); return s;
 }
 const ICONS = {
-  pfeil: '<path d="M4 12h15M13 6l6 6-6 6"/>', links: '<path d="M14.5 5l-7 7 7 7"/>', rechts: '<path d="M9.5 5l7 7-7 7"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>',
+  links: '<path d="M14.5 5l-7 7 7 7"/>', rechts: '<path d="M9.5 5l7 7-7 7"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>',
   haken: '<path d="M5 12.5l4.6 4.6L19 7.5"/>', kreis: '<circle cx="12" cy="12" r="7.2"/>',
   regler: '<path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.6" class="voll"/><circle cx="15.5" cy="16" r="2.6" class="voll"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',

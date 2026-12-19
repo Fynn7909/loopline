@@ -6,7 +6,7 @@ for (let i = 0; i < n; i++) { const c = await b.newContext({ viewport: { width: 
 const shot = (p, f) => p.screenshot({ path: `${S}/${f}.png` });
 await ps[0].goto(`${URL_}/?test&bots=0&track=${track}`); await ps[0].fill('#name', 'Ada'); await shot(ps[0], 'm0'); await ps[0].click('#create'); await ps[0].waitForSelector('#start'); const code = new URL(ps[0].url()).hash; console.log('Raum', code);
 for (const [i, p] of ps.slice(1).entries()) { await p.goto(`${URL_}/?test${code}`); await p.fill('#name', ['Ben', 'Cem', 'Dia'][i]); await p.click('#join'); await p.waitForSelector('#ready'); }
-for (const p of ps) await p.click('#ready'); await ps[0].waitForTimeout(400); await shot(ps[0], 'm1'); await ps[0].click('#start');
+for (const p of ps.slice(1)) await p.click('#ready'); await ps[0].waitForTimeout(400); await shot(ps[0], 'm1'); await ps[0].click('#start');
 for (const p of ps) await p.waitForFunction(() => __ll.game.state === 'race' && __ll.game.rc);
 await ps[0].waitForTimeout(1500); await shot(ps[0], 'm2'); await ps[0].waitForTimeout(6200); await shot(ps[0], 'm3');
 for (const [i, p] of ps.entries()) await p.evaluate(l => __ll.auto(l), 0.82 + i * 0.04);

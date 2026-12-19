@@ -12,6 +12,8 @@ export class Ebenen {
   /** Läuft gerade ein Rennen? Dann gehören Pfeiltasten und Controller dem Auto, außer ein Menü ist offen. */
   imRennen = false;
   zurueck: () => void = () => {};
+  /** Meldet nach jeder Änderung, welche Ansicht jetzt oben liegt. */
+  wechsel: (oben: HTMLElement | null) => void = () => {};
 
   constructor() {
     addEventListener('keydown', e => {
@@ -43,6 +45,7 @@ export class Ebenen {
     const oben = this.oben;
     if (this.ansicht) { sichtbar(this.ansicht, this.ansicht === oben); this.ansicht.classList.toggle('drunter', this.ansicht !== oben); this.ansicht.classList.add('an'); }
     for (const e of this.stapel) { sichtbar(e.el, e.el === oben); e.el.classList.toggle('drunter', e.el !== oben); e.el.classList.add('an'); }
+    this.wechsel(oben);
   }
 
   springe(dx: number, dy: number): void {
