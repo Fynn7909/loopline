@@ -41,7 +41,7 @@ export function weg(o: THREE.Object3D | null | undefined): void {
 
 /** Gemalte Fläche, die sich jederzeit neu bemalen lässt. */
 export function leinwand(w: number, h: number, f: Male, dichte = 110): { t: THREE.CanvasTexture; male(f: Male): void } {
-  const c = document.createElement('canvas'); c.width = Math.round(w * dichte); c.height = Math.round(h * dichte); const x = c.getContext('2d')!, t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const c = document.createElement('canvas'); c.width = Math.round(w * dichte); c.height = Math.round(h * dichte); const x = c.getContext('2d', { willReadFrequently: true })!, t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const male = (g: Male) => { c.width = c.width; x.scale(dichte, dichte); x.textBaseline = 'middle'; g(x, w, h); t.needsUpdate = true; };
   male(f); return { t, male };
 }
@@ -126,7 +126,7 @@ export function klotz(b: string, farbe: string, g = 3): THREE.Group {
   if (b) o.add(text(b, { g: g * 0.42, d: g * 0.04, farbe, fase: g * 0.012 })); return o;
 }
 
-const messer = document.createElement('canvas').getContext('2d')!;
+const messer = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
 /** Breite eines handgeschriebenen Textes bei Schriftgröße `g`. */
 export const textbreite = (t: string, g: number, f: Schrift = 'Gochi') => { messer.font = font(100, f); return messer.measureText(t).width / 100 * g; };
 export interface Streifen extends THREE.Mesh { schreibe(t: string, farbe?: string): void }

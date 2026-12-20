@@ -14,7 +14,7 @@ export class CarMarks {
   }
   /** Weißer Rand bleibt weiß genug, weil die Autofarbe nur die Mitte trifft: Die Mitte wird über die Farbe des Sprites getönt, der Rand ist dunkel. */
   private bild(me: boolean): THREE.CanvasTexture {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true })!;
     const form = (r: number) => { g.beginPath(); g.arc(64, 50, r, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(64, 64 + r * 1.35); g.closePath(); };
     form(44); g.fillStyle = '#16181c'; g.fill(); form(35); g.fillStyle = '#ffffff'; g.fill();
     if (me) { g.beginPath(); g.arc(64, 50, 13, 0, 7); g.fillStyle = '#16181c'; g.fill(); }

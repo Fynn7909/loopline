@@ -10,7 +10,7 @@ const font = (g: G, px: number, w = 600) => { g.font = `${w} ${px}px Inter, "Seg
 
 export function anzeige(stil: Stil = 'digital'): Tafel {
   const da = tafeln.get(stil); if (da) return da;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const g = c.getContext('2d')!;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const g = c.getContext('2d', { willReadFrequently: true })!;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   let alt = ''; const t: Tafel = { tex, mat: new THREE.MeshBasicMaterial({ map: tex }), zeichne(tempo, gas, bremse) {
     const kmh = Math.round(tempo * 3.6), dreh = Math.min(1, 0.12 + (tempo % 17) / 17 * 0.7 + gas * 0.16), key = `${kmh}|${Math.round(dreh * 40)}|${gas > 0.5}|${bremse > 0.1}`;
