@@ -4,7 +4,9 @@
  */
 import type * as THREE from 'three';
 import type { Car, SimEvent } from '../shared/sim.ts';
-import type { CarId, PlayerInfo, RaceEvent, RoomInfo, Standing } from '../shared/protocol.ts';
+import type { Welt } from '../shared/chaos.ts';
+import type { Stand } from '../shared/freischalten.ts';
+import type { CarId, Deko, Modus, PlayerInfo, RaceEvent, RoomInfo, Staerke, Standing } from '../shared/protocol.ts';
 import type { Track } from '../shared/track/track.ts';
 import type { CarPose } from './render/pose.ts';
 import type { TrackLook } from './render/trackmesh.ts';
@@ -29,6 +31,8 @@ export interface CarModel {
   /** Fahrerauge relativ zum Ursprung. */
   eye: THREE.Vector3;
   setColor(hex: string): void;
+  /** Lack, Felgen und Aufkleber aus der Garage (Nummern aus TEILE in shared/freischalten.ts). Unbekannte Nummer = Standard. */
+  setDeko(d: Deko): void;
   update(f: CarFrame): void;
   dispose(): void;
 }
@@ -55,7 +59,7 @@ export interface Environment {
 export type CreateEnvironment = (id: string, track: Track, quality: Quality) => Promise<Environment>;
 
 // ---------- Licht und Bild (src/fx/) ----------
-export interface Lighting { update(dt: number, time: number, focus: THREE.Vector3, camera: THREE.Camera): void; dispose(): void }
+export interface Lighting { update(dt: number, time: number, focus: THREE.Vector3, camera: THREE.Camera, /** Menü: es bewegt sich kaum etwas. */ ruhig: boolean): void; dispose(): void }
 /** Setzt Himmel, Umgebungslicht, Lampen und Schatten für eine Umgebung in die Szene. */
 export type CreateLighting = (id: string, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality, track: Track) => Lighting;
 export interface FrameInfo {
@@ -70,6 +74,11 @@ export interface FrameInfo {
 export interface Pipeline { setScene(id: string): void; setQuality(q: Quality): void; resize(w: number, h: number, ratio: number): void; render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, f: FrameInfo): void; dispose(): void }
 
 export interface FxCar { car: Car; pose: CarPose; color: string; active: boolean }
+/** Zustand der Chaos-Strecke für das Zeichnen. `uhr` = Ticks seit Grün mit Bruchteil, `nach` = Sekunden seit dem letzten Stand der `welt` (Raketen so weit vorausrechnen). */
+export interface ChaosBild { track: Track; uhr: number; welt: Welt | null; nach: number }
+/** Kisten, Raketen, Ölflecken, fallende Brocken und Zeichen am Auto (Schild, Turbo, Geist …). src/fx/chaos/ */
+export interface ChaosFx { group: THREE.Object3D; event(e: SimEvent, cars: FxCar[]): void; update(dt: number, b: ChaosBild, cars: FxCar[], camera: THREE.Camera, env: Environment): void; dispose(): void }
+export type CreateChaosFx = (track: Track, quality: Quality) => Promise<ChaosFx>;
 export interface Fx { event(e: SimEvent, cars: FxCar[]): void; update(dt: number, cars: FxCar[], camera: THREE.Camera, env: Environment): void; setQuality(q: Quality): void; dispose(): void }
 
 // ---------- Ton (src/audio/) ----------
@@ -93,13 +102,13 @@ export interface GameAudio {
 // ---------- Oberfläche (src/ui/) ----------
 export interface UiActions {
   create(): void; join(code: string): void; leave(): void;
-  profile(p: { name?: string; car?: CarId; color?: string }): void;
-  ready(on: boolean): void; host(o: { track?: string; laps?: number }): void; start(): void;
+  profile(p: { name?: string; car?: CarId; color?: string; deko?: Deko }): void;
+  ready(on: boolean): void; host(o: { track?: string; laps?: number; modus?: Modus; cup?: boolean }): void; bot(slot: number, staerke: Staerke | null): void; start(): void;
   again(on: boolean): void; toLobby(): void;
   settings(s: Settings): void;
   sound(s: UiSound): void;
   /** Touch-Knöpfe. */
-  touch(o: { throttle?: number; brake?: number }): void; lane(dir: number): void; camera(): void;
+  touch(o: { throttle?: number; brake?: number }): void; lane(dir: number): void; item(): void; camera(): void;
 }
 export interface Hud {
   place: number; count: number; lap: number; laps: number; time: number; best: number | null; kmh: number;
@@ -110,8 +119,10 @@ export interface Hud {
   dots: { at: number; color: string; me: boolean }[];
   /** Startplätze in der Reihenfolge des Rennens, Führender zuerst. */
   order: number[];
+  /** Nur im Chaos-Modus, sonst null: `item` 0 = leer, `wurf` = Auslosung läuft noch. Wirkungen mit Restzeit 0…1. */
+  chaos: { item: number; menge: number; wurf: boolean; turbo: number; schild: number; haftung: number; blitz: number; oel: number; geist: number } | null;
 }
-export interface ResultRow extends Standing { name: string; color: string; car: CarId; me: boolean }
+export interface ResultRow extends Standing { name: string; color: string; car: CarId; deko: Deko; me: boolean }
 export type Screen = 'menu' | 'lobby' | 'intro' | 'race' | 'results';
 export interface Ui {
   show(s: Screen): void;
@@ -125,6 +136,8 @@ export interface Ui {
   map(track: Track): void;
   hud(h: Hud): void;
   results(rows: ResultRow[]): void;
+  /** Stand der Garage, beim Start und nach jedem Rennen. `neu` = gerade freigeschaltet, z. B. „Metallic-Lack“. */
+  stand(s: Stand, neu: string[]): void;
   /** Große kurze Meldung: „Frühstart!“, „Letzte Runde“. */
   banner(text: string, tone?: 'good' | 'bad' | 'plain'): void;
   /** Eigener Zieleinlauf: Platz und Gesamtzeit. */

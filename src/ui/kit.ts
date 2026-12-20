@@ -52,6 +52,11 @@ export const font = (g: number, f: Schrift) => `${f === 'Rubik' ? '700 ' : ''}${
 export const schrift = (x: CanvasRenderingContext2D, t: string, px: number, py: number, g: number, f: Schrift = 'Bowlby', farbe = C.tinte, a: CanvasTextAlign = 'left', max = 0): void => {
   x.font = font(g, f); if (max) { const b = x.measureText(t).width; if (b > max) x.font = font(g * max / b, f); } x.fillStyle = farbe; x.textAlign = a; x.fillText(t, px, py);
 };
+/** Text mit Zeilenumbruch, liefert die Höhe der letzten Zeile. */
+export const absatz = (x: CanvasRenderingContext2D, t: string, px: number, py: number, g: number, f: Schrift, max: number, farbe = C.tinte): number => {
+  x.font = font(g, f); let zeile = ''; const raus = () => { schrift(x, zeile, px, py, g, f, farbe, 'left', max); };
+  for (const w of t.split(' ')) { const neu = zeile ? `${zeile} ${w}` : w; if (zeile && x.measureText(neu).width > max) { raus(); py += g * 1.35; zeile = w; x.font = font(g, f); } else zeile = neu; } raus(); return py;
+};
 export const punktlinie = (x: CanvasRenderingContext2D, x0: number, x1: number, y: number, d = 0.1): void => { x.setLineDash([0.02, d * 2.6]); x.lineWidth = d; x.lineCap = 'round'; x.strokeStyle = C.tinte; x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y); x.stroke(); x.setLineDash([]); };
 export const strahlen = (x: CanvasRenderingContext2D, w: number, h: number, cx: number, cy: number, a: string, b: string, n = 26): void => {
   x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b; const r = w + h;
@@ -182,6 +187,17 @@ export function blister(name: string, auto: CarModel): THREE.Group {
   auto.root.position.set(0, by - bh / 2 + 0.66, 1.3); auto.root.scale.setScalar(1.18); g.add(auto.root); return g;
 }
 /** Spielkarton mit Deckel, liegt flach (Druck nach +Z). */
-export function karton(w: number, h: number, d: number, zeichne: Male, seite = C.rot): THREE.Group {
-  const g = new THREE.Group(), deckel = pappe(w, h, d * 0.82, 0.16, seite, zeichne, { dichte: 80, lack: 0.6, rau: 0.38 }); deckel.position.z = d * 0.18; g.add(platte(w - 0.35, h - 0.35, d * 0.5, 0.12, matt(C.gelb)), deckel); return g;
+export function karton(w: number, h: number, d: number, zeichne: Male, seite = C.rot): Pappe {
+  const deckel = pappe(w, h, d * 0.82, 0.16, seite, zeichne, { dichte: 80, lack: 0.6, rau: 0.38 }), g = Object.assign(new THREE.Group(), { male: deckel.male }); deckel.position.z = d * 0.18; g.add(platte(w - 0.35, h - 0.35, d * 0.5, 0.12, matt(C.gelb)), deckel); return g;
+}
+/** Gelber Stern mit Aufschrift. */
+export function stern(t: string, r: number, farbe = C.gelb, hell = C.tinte): THREE.Group {
+  const g = new THREE.Group(), s = text(t, { g: r * 0.85, d: 0.1, farbe: hell, fase: 0.01 }); if (s.breite > r * 1.35) s.scale.setScalar(r * 1.35 / s.breite); s.position.z = 0.25; g.add(platte(0, 0, 0.25, 0, plastik(farbe), zackenform(r)), s); return g;
+}
+/** Fallendes Konfetti, 24 breit und 13 hoch. `lauf(t)` mit den Sekunden seit dem Wurf. */
+export function konfetti(n = 220): THREE.InstancedMesh & { lauf(t: number): void } {
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.26, 0.02), new THREE.MeshStandardMaterial({ roughness: 0.5 }), n), o = new THREE.Object3D(), farben = [C.rot, C.gelb, C.blau, C.creme, C.gruen, C.orange];
+  const stueck = Array.from({ length: n }, (_, i) => ({ x: (i * 0.6180339 % 1 - 0.5) * 24, y: (i * 0.7548776 % 1) * 13, z: (i * 0.5698402 % 1) * 8 - 3, w: i * 1.7, v: 1.1 + (i * 0.37 % 1) }));
+  for (let k = 0; k < n; k++) m.setColorAt(k, new THREE.Color(farben[k % 6])); m.frustumCulled = false;
+  return Object.assign(m, { lauf(t: number) { stueck.forEach((k, i) => { o.position.set(k.x + Math.sin(t * 1.4 + k.w) * 0.5, ((k.y - t * k.v) % 13 + 13) % 13 - 6, k.z); o.rotation.set(t * 2.2 + k.w, t * 1.6 + k.w, k.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } });
 }

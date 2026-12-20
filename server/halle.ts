@@ -44,6 +44,7 @@ export class Halle {
         if (back) { r.attach(back, ws); room = r; me = back; r.welcome(back); r.broadcast({ t: 'info', text: `${back.name} ist wieder da.` }); return; }
         if (!cleanName(m.name)) return fail('name');
         if (r.phase === 'race') return fail('running');
+        r.platzMachen();
         const p = r.add(ws, m);
         if (!p) return fail('full');
         room = r; me = p; r.welcome(p);

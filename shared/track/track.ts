@@ -64,6 +64,14 @@ function trace(def: TrackDef, flexLen: number[]): { raw: Raw; end: [number, numb
         yaw += dy;
       }
       y = y0 + (p.rise ?? 0);
+    } else if (p.t === 'loop' && p.vor) {
+      // Korkenzieher: Die Bahn wickelt sich einmal um eine gerade Achse, die `r` über der Fahrbahn liegt.
+      const n = Math.round(Math.hypot(p.vor, 2 * Math.PI * p.r) / STEP), c = Math.cos(yaw), s = Math.sin(yaw);
+      for (let i = 0; i < n; i++) {
+        const u = i / n, a = 2 * Math.PI * smooth(u), fw = p.vor * u, q = p.r * Math.sin(a) + p.shift * smooth(u), uq = -Math.sin(a);
+        push(x + c * fw - s * q, y + p.r * (1 - Math.cos(a)), z + s * fw + c * q, -s * uq, Math.cos(a), c * uq, 0, KIND.loop, pi, false);
+      }
+      x += c * p.vor - s * p.shift; z += s * p.vor + c * p.shift;
     } else if (p.t === 'loop') {
       const len = 2 * Math.PI * p.r;
       const n = Math.round(len / STEP);
@@ -205,6 +213,12 @@ export class Track {
       const run = need * need / (2 * DRIVE.engineAccel * 0.62) + 8;
       this.zones.push({ kind: isLoop ? 'loop' : 'jump', start: i * this.ds, end: j * this.ds, gapStart: gs * this.ds, gapEnd: ge * this.ds, respawn: i * this.ds - run });
       for (let q = Math.floor(i - 12 / this.ds); q < i; q++) this.laneChange[(q + n) % n] = 0;
+    }
+    // Liegt der Aufstellpunkt noch in einem Looping oder Sprung davor, geht es vor diesem los.
+    const L = this.length;
+    for (let mal = 0; mal < this.zones.length; mal++) for (const z of this.zones) for (const v of this.zones) {
+      if (v === z) continue;
+      for (const k of [0, L]) if (z.respawn > v.start - k - 1 && z.respawn < v.end - k + 1) z.respawn = v.respawn - k;
     }
   }
 

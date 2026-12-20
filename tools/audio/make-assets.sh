@@ -29,4 +29,8 @@ enc "$W/ui/error.wav" ui_error 0 0 96k
 enc "$W/ui/toggle_off.wav" ui_toggle 0 0 96k
 # Rennen: Runde
 enc "$W/ui/success.wav" lap 1.4 0.6 96k
+# Chaos-Modus: Items
+for f in kiste schubs rakete bumm oel schild block magnet geist haft; do enc "$W/fx/i_$f.wav" i_$f 0 0 80k; done
+enc "$W/fx/i_turbo.wav" i_turbo 1.2 0.6 80k
+enc "$W/fx/i_blitz.wav" i_blitz 2.4 1.4 80k
 du -sh "$OUT"

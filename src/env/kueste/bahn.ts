@@ -3,7 +3,7 @@ import type { Track } from '../../../shared/track/track.ts';
 import type { TrackLook } from '../../render/trackmesh.ts';
 import { sections } from '../../render/trackmesh.ts';
 import type { Bau } from '../kit.ts';
-import { BRUECKE, TUNNEL, type Gelaende } from './gelaende.ts';
+import { BRUECKE, KORKEN, TUNNEL, type Gelaende } from './gelaende.ts';
 import { asphaltStoff, type Vorrat } from './stoffe.ts';
 
 /** Alles, was der Bahn folgt: Belag, Bankette, Mauern und Leitplanken. */
@@ -36,18 +36,18 @@ export function meter(track: Track, von: number, bis: number, schritt: number): 
 
 // ---------- Was steht wo? (Streckenmeter, Seite −1 = links = außen/Meer, 1 = rechts) ----------
 export const MAUERN: Stueck[] = [
-  { von: 2462, bis: 318, seite: -1 }, { von: 2462, bis: 306, seite: 1 }, { von: 318, bis: 452, seite: -1 }, { von: 512, bis: 612, seite: -1 }, { von: 764, bis: 884, seite: -1 }, { von: 986, bis: 1066, seite: -1 },
-  { von: 1778, bis: 1890, seite: 1 }, { von: 1958, bis: 2042, seite: 1 }, { von: 2150, bis: 2306, seite: 1 }, { von: 2392, bis: 2462, seite: 1 },
+  { von: 2480, bis: 188, seite: -1 }, { von: 300, bis: 336, seite: -1 }, { von: 2480, bis: 188, seite: 1 }, { von: 300, bis: 324, seite: 1 }, { von: 336, bis: 470, seite: -1 }, { von: 530, bis: 630, seite: -1 }, { von: 782, bis: 902, seite: -1 }, { von: 1004, bis: 1084, seite: -1 },
+  { von: 1796, bis: 1908, seite: 1 }, { von: 1976, bis: 2060, seite: 1 }, { von: 2168, bis: 2324, seite: 1 }, { von: 2410, bis: 2480, seite: 1 },
 ];
 export const PLANKEN: (Stueck & { e: number })[] = [
-  { von: 452, bis: 512, seite: -1, e: 5.2 }, { von: 612, bis: 764, seite: -1, e: 2.4 }, { von: 884, bis: 986, seite: -1, e: 2.4 }, { von: 306, bis: 470, seite: 1, e: 5.4 }, { von: 600, bis: 720, seite: 1, e: 3.6 }, { von: 870, bis: 1000, seite: 1, e: 3.6 },
-  { von: 1612, bis: 1778, seite: 1, e: 2.4 }, { von: 1612, bis: 1790, seite: -1, e: 2.4 }, { von: 1890, bis: 1958, seite: 1, e: 3.2 }, { von: 1890, bis: 1960, seite: -1, e: 3.2 }, { von: 2042, bis: 2150, seite: 1, e: 5.2 }, { von: 2050, bis: 2110, seite: -1, e: 5.2 }, { von: 2306, bis: 2392, seite: 1, e: 2.6 }, { von: 2300, bis: 2395, seite: -1, e: 2.6 },
+  { von: 470, bis: 530, seite: -1, e: 5.2 }, { von: 630, bis: 782, seite: -1, e: 2.4 }, { von: 902, bis: 1004, seite: -1, e: 2.4 }, { von: 324, bis: 488, seite: 1, e: 5.4 }, { von: 618, bis: 738, seite: 1, e: 3.6 }, { von: 888, bis: 1018, seite: 1, e: 3.6 },
+  { von: 1630, bis: 1796, seite: 1, e: 2.4 }, { von: 1630, bis: 1808, seite: -1, e: 2.4 }, { von: 1908, bis: 1976, seite: 1, e: 3.2 }, { von: 1908, bis: 1978, seite: -1, e: 3.2 }, { von: 2060, bis: 2168, seite: 1, e: 5.2 }, { von: 2068, bis: 2128, seite: -1, e: 5.2 }, { von: 2324, bis: 2410, seite: 1, e: 2.6 }, { von: 2318, bis: 2413, seite: -1, e: 2.6 },
 ];
 /** Kiesbetten: außen nach schnellen Stücken. */
-export const KIES: Stueck[] = [{ von: 446, bis: 520, seite: -1 }, { von: 606, bis: 640, seite: -1 }, { von: 2036, bis: 2120, seite: 1 }, { von: 2106, bis: 2150, seite: 1 }, { von: 340, bis: 440, seite: 1 }, { von: 535, bis: 600, seite: 1 }, { von: 790, bis: 860, seite: 1 }, { von: 1980, bis: 2024, seite: -1 }, { von: 2190, bis: 2280, seite: -1 }];
+export const KIES: Stueck[] = [{ von: 464, bis: 538, seite: -1 }, { von: 624, bis: 658, seite: -1 }, { von: 2054, bis: 2138, seite: 1 }, { von: 2124, bis: 2168, seite: 1 }, { von: 358, bis: 458, seite: 1 }, { von: 553, bis: 618, seite: 1 }, { von: 808, bis: 878, seite: 1 }, { von: 1998, bis: 2042, seite: -1 }, { von: 2208, bis: 2298, seite: -1 }];
 const drin = (s: number, a: Stueck, seite: number) => a.seite === seite && (a.von <= a.bis ? s >= a.von && s <= a.bis : s >= a.von || s <= a.bis);
 /** Gibt es hier freies Gelände neben der Bahn (keine Brücke, kein Looping, kein Tunnel)? */
-export const aufLand = (track: Track, s: number): boolean => { const i = track.index(((s % track.length) + track.length) % track.length) * 3, z = track.p[i + 2]; return !(s > BRUECKE.von - 1 && s < BRUECKE.bis + 1) && !(s > 1060 && s < 1215 && z > TUNNEL.z0 - 0.2 && z < TUNNEL.z1 + 0.2); };
+export const aufLand = (track: Track, s: number): boolean => { const i = track.index(((s % track.length) + track.length) % track.length) * 3, z = track.p[i + 2]; return !(s > BRUECKE.von - 1 && s < BRUECKE.bis + 1) && !(s > KORKEN.von && s < KORKEN.bis) && !(s > 1078 && s < 1233 && z > TUNNEL.z0 - 0.2 && z < TUNNEL.z1 + 0.2); };
 
 /** Belastung je Streckenmeter: Kurven und Bremszonen davor. */
 function lastBild(track: Track): THREE.DataTexture {
@@ -67,7 +67,7 @@ export function bahnLook(v: Vorrat, track: Track, tunnel: THREE.Texture, floorAt
   return {
     surface: asphaltStoff(v, last, tunnel, track.length, vM, false), loop: asphaltStoff(v, last, tunnel, track.length, vM, true), side: std({ color: 0x6d6a64, roughness: 0.9 }), rail: std({ color: 0x8f9296, metalness: 1, roughness: 0.42 }),
     line: std({ color: 0xd9d6cc, roughness: 0.72 }), curbA: std({ color: 0xb3261b, roughness: 0.62 }), support: std({ color: 0x8d8a84, roughness: 0.9 }), accent: std({ color: 0xd2381f, roughness: 0.42 }), guard: std({ color: 0xa9adb0, metalness: 1, roughness: 0.46 }), post: std({ color: 0x74787c, metalness: 0.8, roughness: 0.6 }),
-    thickness: 0.5, detail: v.s, supports: false, section: 0, floorAt, guardAt: i => { const s = i * track.ds; return (s > 1203 && s < 1433) || (s > 1590 && s < 1612); },
+    thickness: 0.5, detail: v.s, supports: false, section: 0, floorAt, guardAt: i => { const s = i * track.ds; return (s > 1221 && s < 1451) || (s > 1608 && s < 1630); },
   };
 }
 

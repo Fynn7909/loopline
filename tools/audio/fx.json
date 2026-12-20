@@ -17,5 +17,17 @@
 {"name":"note_c2","want":"a single soft note","sound":"note/felt_piano","pitch":"C2","dur":4},
 {"name":"note_c3","want":"a single soft note","sound":"note/felt_piano","pitch":"C3","dur":4},
 {"name":"note_c4","want":"a single soft note","sound":"note/felt_piano","pitch":"C4","dur":3.5},
-{"name":"note_c5","want":"a single soft note","sound":"note/felt_piano","pitch":"C5","dur":3}
+{"name":"note_c5","want":"a single soft note","sound":"note/felt_piano","pitch":"C5","dur":3},
+{"name":"i_kiste","want":"a sparkling pickup","sound":"gem/sparkle"},
+{"name":"i_turbo","want":"a burst of flame","sound":"fire/whoosh"},
+{"name":"i_schubs","want":"a springy boing","sound":"jump/spring"},
+{"name":"i_rakete","want":"something flying past fast","sound":"pass/air"},
+{"name":"i_bumm","want":"a small explosion","sound":"explosion/small"},
+{"name":"i_oel","want":"a small splash","sound":"splash/small"},
+{"name":"i_schild","want":"a magical shimmer","sound":"heal/glow"},
+{"name":"i_block","want":"a metallic shield block","sound":"shield/block"},
+{"name":"i_magnet","want":"a magical swell","sound":"magic/cast"},
+{"name":"i_blitz","want":"a thunder crack","sound":"thunder/crack"},
+{"name":"i_geist","want":"a whoosh sucked inward","sound":"teleport/out"},
+{"name":"i_haft","want":"a rising power up","sound":"power_up/rise"}
 ]}

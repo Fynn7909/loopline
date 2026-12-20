@@ -34,7 +34,9 @@ export const PLAETZE = {
 /** Tunnel: gerade Röhre entlang z. `halb` = halbe Öffnung im Gelände. */
 export const TUNNEL = { x: 71.7, z0: 206, z1: 318, halb: 10.6, hoch: 12.6 };
 /** Brücke bis vor den Looping und Stück danach (Streckenmeter). */
-export const BRUECKE = { von: 1208, bis: 1606 };
+export const BRUECKE = { von: 1226, bis: 1624 };
+/** Korkenzieher auf der Startgeraden: Der Boden bleibt darunter frei. */
+export const KORKEN = { von: 188, bis: 300 };
 
 interface Probe { x: number; y: number; z: number; tx: number; tz: number; rx: number; rz: number; c: number; ry: number; frei: boolean; i: number }
 interface Segment { x: number; z: number; tx: number; tz: number; l: number }
@@ -56,15 +58,15 @@ export class Gelaende {
     // Stützpunkte der Bahn, einmal je Meter, nach Feldern sortiert
     const n = track.n, step = Math.round(1 / track.ds);
     for (let i = 0; i < n; i += step) {
-      const a = i * 3, sM = i * track.ds, imTunnel = track.p[a + 2] > TUNNEL.z0 - 0.3 && track.p[a + 2] < TUNNEL.z1 + 0.3 && Math.abs(track.p[a] - TUNNEL.x) < 3 && sM > 1060 && sM < 1215; if (imTunnel) continue;
-      const frei = sM > BRUECKE.von && sM < BRUECKE.bis; if (frei && (track.up[a + 1] < 0.3 || track.p[a + 1] > 48)) continue;
+      const a = i * 3, sM = i * track.ds, imTunnel = track.p[a + 2] > TUNNEL.z0 - 0.3 && track.p[a + 2] < TUNNEL.z1 + 0.3 && Math.abs(track.p[a] - TUNNEL.x) < 3 && sM > 1078 && sM < 1233; if (imTunnel) continue;
+      const frei = sM > BRUECKE.von && sM < BRUECKE.bis || sM > KORKEN.von && sM < KORKEN.bis; if (frei && (track.up[a + 1] < 0.3 || track.p[a + 1] > 48)) continue;
       const q = Math.hypot(track.rgt[a], track.rgt[a + 2]), t = Math.hypot(track.tan[a], track.tan[a + 2]);
       const p: Probe = { x: track.p[a], y: track.p[a + 1], z: track.p[a + 2], tx: track.tan[a] / t, tz: track.tan[a + 2] / t, rx: track.rgt[a] / q, rz: track.rgt[a + 2] / q, c: q, ry: track.rgt[a + 1], frei, i };
       const k = this.key(p.x, p.z), f = this.felder.get(k); if (f) f.push(p); else this.felder.set(k, [p]);
       if (i % (step * 18) === 0 && !frei) this.stuetz.push(p.x, p.z, p.y - Math.abs(p.ry) * 7 * 0.6 - 0.6, 1);
     }
     for (const [x, z, y] of PUNKTE) this.stuetz.push(x, z, y, 1.6);
-    this.tunnelY = new Float64Array(Math.ceil(TUNNEL.z1 - TUNNEL.z0) + 3); for (let i = track.index(1050); i < track.index(1230); i++) { const k = Math.round(track.p[i * 3 + 2] - TUNNEL.z0) + 1; if (k >= 0 && k < this.tunnelY.length) this.tunnelY[k] = track.p[i * 3 + 1]; }
+    this.tunnelY = new Float64Array(Math.ceil(TUNNEL.z1 - TUNNEL.z0) + 3); for (let i = track.index(1068); i < track.index(1248); i++) { const k = Math.round(track.p[i * 3 + 2] - TUNNEL.z0) + 1; if (k >= 0 && k < this.tunnelY.length) this.tunnelY[k] = track.p[i * 3 + 1]; }
 
     // Gitterlinien: innen gleichmäßig, außen wachsend, dazu feste Linien an Geraden und Tunnel
     const weite = [10, 6.4, 4][s], linien = (a: number, b: number, bisA: number, bisB: number, fest: number[]) => {
@@ -119,7 +121,7 @@ export class Gelaende {
       for (const p of f) {
         const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.tx + dz * p.tz) > 1.25) continue; if (imT && Math.abs(p.x - tu.x) < 4 && (p.z > tu.z1 || p.z < tu.z0)) continue;
         const lat = dx * p.rx + dz * p.rz, hw = 7.28 * p.c, sg = Math.sign(lat), e = Math.abs(lat) - hw;
-        if (p.frei) { if (e < 5) hi = Math.min(hi, p.y - 2.6 - Math.min(9, Math.max(0, (p.i * this.track.ds - BRUECKE.von) * 0.9)) * (p.i * this.track.ds < 1400 ? 1 : 0)); continue; }
+        if (p.frei) { if (e < 5) hi = Math.min(hi, p.y - 2.6 - Math.abs(p.ry) * 7 - Math.min(9, Math.max(0, (p.i * this.track.ds - BRUECKE.von) * 0.9)) * (p.i * this.track.ds < 1418 ? 1 : 0)); continue; }
         if (e <= 0) { const y = p.y + lat / p.c * p.ry - 0.7; lo = Math.max(lo, y); hi = Math.min(hi, y); continue; }
         const y = p.y + sg * p.ry * 7.28 - 0.62 - Math.min(e, 5) * 0.06, w = Math.max(0, e - 5.2), steil = p.x < 110 && p.x > 40 && p.z > 316 ? 2.1 : 0.8;
         lo = Math.max(lo, y - w * 0.72); hi = Math.min(hi, y + w * steil);

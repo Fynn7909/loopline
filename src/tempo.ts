@@ -6,7 +6,7 @@ export const eineTiefer = (q: Quality): Quality => QUALITIES[Math.max(0, QUALITI
 
 const FENSTER = 1, LANGSAM = 1 / 52, GUT = 1 / 57, SCHRITT = 0.85, MIN = 0.6;
 /**
- * Hält das Rennen flüssig: Bleiben die Bilder zu lange aus, sinkt die Auflösung schrittweise, und sie kommt zurück, sobald wieder
+ * Hält Rennen und Menüs flüssig: Bleiben die Bilder zu lange aus, sinkt die Auflösung passend zum Rückstand, und sie kommt zurück, sobald wieder
  * Luft ist. Bringt weniger Auflösung nichts (Prozessor am Limit oder Energiesparmodus mit 30 Bildern), bleibt das Bild scharf.
  */
 export class Tempo {
@@ -16,7 +16,7 @@ export class Tempo {
   private t = 0; private n = 0; private schlecht = 0; private gut = 0; private vorher = 0; private umsonst = 0; private seitHoch = 99; private warte = 12; private ruhe = 2; private fest = false;
 
   start(): void { this.t = this.n = this.schlecht = this.gut = this.vorher = this.umsonst = 0; this.seitHoch = 99; this.warte = 12; this.ruhe = 2; this.fest = false; this.zuSchwer = false; }
-  /** Einmal pro Bild im Rennen. Liefert true, wenn sich `scale` geändert hat. */
+  /** Einmal pro Bild. Liefert true, wenn sich `scale` geändert hat. */
   bild(dt: number): boolean {
     if (dt > 0.2) { this.t = this.n = 0; return false; } // Tab war weg oder etwas wurde geladen
     if (this.ruhe > 0) { this.ruhe -= dt; return false; }
@@ -28,7 +28,7 @@ export class Tempo {
       this.gut = 0; if (++this.schlecht < 2) return false; this.schlecht = 0;
       if (this.seitHoch < 6) this.warte *= 2;
       if (this.scale <= MIN) { this.zuSchwer = true; return false; }
-      this.vorher = m; return this.setze(Math.max(MIN, this.scale * SCHRITT));
+      this.vorher = m; return this.setze(Math.max(MIN, this.scale * Math.min(SCHRITT, Math.sqrt(GUT / m))));
     }
     this.schlecht = 0;
     if (m < GUT && this.scale < 1 && ++this.gut >= this.warte) { this.gut = 0; this.seitHoch = 0; return this.setze(Math.min(1, this.scale / SCHRITT)); }

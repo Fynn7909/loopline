@@ -10,6 +10,9 @@ const MIX: Record<string, Mix> = {
   kinderzimmer: { fire: 0, clock: 0, murmur: 0, waves: 0, wind: 0.6, windLp: 600, murmurLp: 800 },
   wohnzimmer: { fire: 0.5, clock: 0.3, murmur: 0.8, waves: 0, wind: 0, windLp: 500, murmurLp: 700 },
   kuestenring: { fire: 0, clock: 0, murmur: 0, waves: 1.2, wind: 1.0, windLp: 3200, murmurLp: 1800 },
+  zuckerland: { fire: 0, clock: 0, murmur: 0, waves: 0, wind: 0.6, windLp: 900, murmurLp: 800 },
+  vulkaninsel: { fire: 0.6, clock: 0, murmur: 0, waves: 1.0, wind: 0.4, windLp: 1500, murmurLp: 800 },
+  weltraum: { fire: 0, clock: 0, murmur: 0, waves: 0, wind: 1.6, windLp: 240, murmurLp: 800 },
 };
 const OFF: Mix = { fire: 0, clock: 0, murmur: 0, waves: 0, wind: 0, windLp: 500, murmurLp: 800 };
 
@@ -56,7 +59,7 @@ export class Ambience {
       l.g.gain.value = l.level * quiet; l.src.playbackRate.value = rate;
     }
     if (!this.id) return;
-    if (this.id === 'kinderzimmer' && this.t > this.nextBird) {
+    if (['kinderzimmer', 'zuckerland', 'vulkaninsel'].includes(this.id) && this.t > this.nextBird) {
       this.nextBird = this.t + 2.5 + Math.random() * 5.5;
       const b = this.s.robin[Math.floor(Math.random() * this.s.robin.length)];
       this.shots.play(b, 0.42 * quiet, 0.92 + Math.random() * 0.28, false, 0, 0, 0, Math.random() * 1.2 - 0.6, 4200);

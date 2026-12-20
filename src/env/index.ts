@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Track } from '../../shared/track/track.ts';
 import type { CreateEnvironment, Environment, Quality } from '../contracts.ts';
 import type { TrackLook } from '../render/trackmesh.ts';
+import { stufeVon } from './kit.ts';
 
 /** Einfache Fläche für Strecken, die noch keine eigene Umgebung haben. */
 function flaeche(): Environment {
@@ -23,3 +24,16 @@ const DATEIEN = import.meta.glob<{ umgebung: Bauen }>('./strecken/*.ts');
 export const createEnvironment: CreateEnvironment = async (id, track, quality) => {
   const lade = DATEIEN[`./strecken/${id}.ts`]; return lade ? (await lade()).umgebung(track, quality) : flaeche();
 };
+
+/** Bilder, die nur diese Strecke braucht; alles andere liegt vom Menüzimmer schon im Cache. Fehlt hier eins, lädt es erst beim Rennstart. */
+const EIGENE: Record<string, string[]> = {
+  wohnzimmer: ['aussicht_col', 'bilder_col', 'buecher_col', 'looping_col', 'putz_col', 'teppich_col'],
+  kuestenring: ['asphalt', 'beton', 'fels', 'gras_col', 'gras_nrm', 'kies', 'laub', 'nadeln', 'rauschen', 'sand', 'wasser'],
+};
+/** Dateien einer Strecke im Hintergrund holen, ohne etwas zu bauen: Das Bauen hält das Bild an und gehört hinter das Ladebild. */
+export function vorladen(id: string, quality: Quality): void {
+  void DATEIEN[`./strecken/${id}.ts`]?.().catch(() => {});
+  const s = stufeVon(quality), kueste = id === 'kuestenring', hole = (pfad: string) => { new Image().src = `${import.meta.env.BASE_URL}textures/env/${pfad}.webp`; };
+  for (const n of EIGENE[id] ?? []) hole(`${kueste ? 'kueste' : id}/${(kueste ? [512, 1024, 1024] : [512, 1024, 2048])[s]}/${n}`);
+  if (kueste) hole(`kueste/${s ? 2048 : 1024}/tafeln`);
+}

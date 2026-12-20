@@ -1,11 +1,11 @@
 import { cleanName } from '../../../shared/protocol.ts';
 import type { UiActions } from '../../contracts.ts';
-import type { CarId } from '../../../shared/protocol.ts';
+import type { CarId, Deko } from '../../../shared/protocol.ts';
 import type { Buehne } from '../buehne.ts';
 import * as K from '../kit.ts';
 import type { Teile } from '../teile.ts';
 
-export interface Profil { name: string; car: CarId; color: string }
+export interface Profil { name: string; car: CarId; color: string; deko: Deko }
 /** Was alle Szenen gemeinsam haben. */
 export interface Zeug {
   b: Buehne; act: UiActions; teile: Teile; profil: Profil;

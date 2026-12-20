@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { patch } from '../materialien.ts';
+import { patch, textur } from '../materialien.ts';
 import { TUNNEL, type Stufe } from './gelaende.ts';
 
 /** Texturen (tools/blender/env/kueste_texturen.py) und Materialien der Küste; merkt sich alles zum Wegwerfen. */
 export class Vorrat {
-  readonly s: Stufe; private tex: THREE.Texture[] = []; private mat: THREE.Material[] = []; private laden: Promise<unknown>[] = []; private da = new Map<string, THREE.Texture>(); private loader = new THREE.TextureLoader();
+  readonly s: Stufe; private tex: THREE.Texture[] = []; private mat: THREE.Material[] = []; private laden: Promise<unknown>[] = []; private da = new Map<string, THREE.Texture>();
   constructor(s: Stufe) { this.s = s; }
   bild(name: string, farbe = false, o: { einmal?: boolean; groesse?: number } = {}): THREE.Texture {
     const alt = this.da.get(name); if (alt) return alt; const gr = o.groesse ?? (this.s ? 1024 : 512);
-    const t = new THREE.Texture(), p = this.loader.loadAsync(`${import.meta.env.BASE_URL}textures/env/kueste/${gr}/${name}.webp`).then(q => { t.image = q.image; t.needsUpdate = true; }, () => console.error('Textur fehlt:', name));
-    this.laden.push(p); if (farbe) t.colorSpace = THREE.SRGBColorSpace; if (!o.einmal) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = [2, 6, 12][this.s]; this.tex.push(t); this.da.set(name, t); return t;
+    const { t, da } = textur(`kueste/${gr}/${name}`, name);
+    this.laden.push(da); if (farbe) t.colorSpace = THREE.SRGBColorSpace; if (!o.einmal) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = [2, 6, 12][this.s]; this.tex.push(t); this.da.set(name, t); return t;
   }
   eigene<T extends THREE.Texture>(t: T): T { this.tex.push(t); return t; }
   merke<M extends THREE.Material>(m: M): M { this.mat.push(m); return m; }

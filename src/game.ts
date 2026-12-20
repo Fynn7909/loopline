@@ -1,11 +1,14 @@
 import { Bot } from '../shared/bot.ts';
+import { DAUER, type Welt } from '../shared/chaos.ts';
+import { neuFrei } from '../shared/freischalten.ts';
 import { DT, KMH, TICK_RATE } from '../shared/config.ts';
-import { PLAY_TRACKS, type CarId, type RaceEvent, type ServerMsg, type Standing } from '../shared/protocol.ts';
+import { PLAY_TRACKS, type CarId, type RaceEvent, type RoomInfo, type ServerMsg, type Standing } from '../shared/protocol.ts';
 import { RACE, redLights } from '../shared/race.ts';
 import { copyCar, MODE, newCar, Sim, type Car } from '../shared/sim.ts';
 import { getTrack, TRACK_DEFS } from '../shared/track/defs.ts';
 import { createAudio } from './audio/index.ts';
 import type { GameAudio, Quality, Ui } from './contracts.ts';
+import { vorladen } from './env/index.ts';
 import { Input } from './input/input.ts';
 import { Connection, NetError } from './net/connection.ts';
 import { RaceClient } from './net/raceclient.ts';
@@ -24,7 +27,9 @@ const DEMO: CarLook[] = [{ car: 'sport', color: '#c8372d' }, { car: 'muscle', co
 const MENUE = 'kinderzimmer';
 type State = 'menu' | 'lobby' | 'race' | 'results' | 'stage';
 /** Standbild für Tests und Bildvergleiche (tools/look.mjs). */
-export interface Stage { track?: string; s?: number; v?: number; mode?: 'chase' | 'cockpit' | 'sky'; pos?: [number, number, number]; target?: [number, number, number]; rel?: [number, number, number]; fov?: number; cars?: CarLook[]; frames?: number; crash?: number; lookX?: number; lookY?: number }
+export interface Stage {
+  /** Chaos-Modus zeigen: Ticks seit Grün, Werte für das eigene Auto (z. B. {"schild":300}), Kisten und Dinge. */
+  chaos?: { uhr?: number; auto?: Partial<Car>; welt?: Welt }; track?: string; s?: number; v?: number; mode?: 'chase' | 'cockpit' | 'sky'; pos?: [number, number, number]; target?: [number, number, number]; rel?: [number, number, number]; fov?: number; cars?: CarLook[]; frames?: number; crash?: number; lookX?: number; lookY?: number }
 
 /** Leitet den Ablauf: Menü, Lobby, Rennen, Siegerehrung. */
 export class Game {
@@ -39,6 +44,8 @@ export class Game {
   private finishAt = -1; private hudT = 0; private lightsShown = -1; private introDone = false; private lastLap = 0; private test = new URLSearchParams(location.search);
   private root: HTMLElement; private loadToken = 0; private crashNews = 0;
   private bereit = false;
+  /** Gegner, die man in diesem Rennen mit Items getroffen hat. */
+  private treffer = 0;
   autopilot: Bot | null = null;
   readonly tempo = new Tempo();
   private dots: { at: number; color: string; me: boolean }[] = [];
@@ -63,11 +70,11 @@ export class Game {
       join: code => void this.connect(() => this.conn.join(code, saved)),
       leave: () => this.toMenu(),
       profile: p => { Object.assign(saved, p); save(saved); this.conn.send({ t: 'set', ...p }); },
-      ready: on => this.conn.send({ t: 'set', ready: on }), host: o => this.conn.send({ t: 'host', ...o }), start: () => this.conn.send({ t: 'start' }),
+      ready: on => this.conn.send({ t: 'set', ready: on }), host: o => this.conn.send({ t: 'host', ...o }), bot: (slot, staerke) => this.conn.send({ t: 'bot', slot, staerke }), start: () => this.conn.send({ t: 'start' }),
       again: on => this.conn.send({ t: 'again', on }), toLobby: () => this.conn.send({ t: 'lobby' }),
       settings: s => { if (s.quality !== saved.settings.quality) { saved.tuned = true; this.tempo.scale = this.view.scale = 1; } saved.settings = s; save(saved); this.applySettings(); },
       sound: s => this.audio.ui(s),
-      touch: o => { Object.assign(this.input.touch, o); this.input.lastDevice = 'touch'; }, lane: d => this.input.lane(d), camera: () => this.view.rig.next(),
+      touch: o => { Object.assign(this.input.touch, o); this.input.lastDevice = 'touch'; }, lane: d => this.input.lane(d), item: () => this.input.item(), camera: () => this.view.rig.next(),
     }, saved, this.view);
   }
   private applySettings(): void {
@@ -77,7 +84,7 @@ export class Game {
   async start(): Promise<void> {
     await this.view.load(MENUE);
     if (!this.saved.tuned && !this.saved.measured && (!this.test.has('test') || this.test.has('messen'))) { this.startDemo(); await this.view.setCars(this.looksForDemo()); await this.firstRun(); }
-    await this.view.empty(); await this.baueUi(); this.ui.show('menu');
+    await this.view.empty(); await this.baueUi(); this.ui.stand(this.saved.stand, []); this.ui.show('menu');
     // Zwei Bilder hinter dem Ladebild zeichnen, dann sind alle Shader übersetzt und der erste Blick ruckelt nicht.
     this.frame(1 / 60); this.frame(1 / 60); this.bereit = true; this.ui.cover(false);
     const code = location.hash.match(/^#([A-Za-z0-9]{4})$/)?.[1]?.toUpperCase(), seat = Connection.savedSeat();
@@ -96,7 +103,7 @@ export class Game {
     if (!this.tempo.zuSchwer) return; this.tempo.zuSchwer = false; const q = this.saved.settings.quality; if (this.saved.tuned || q === 'niedrig') return;
     this.tempo.scale = this.view.scale = 1; this.ui.toast('Grafik angepasst, damit es flüssig läuft.'); await this.autoQuality(eineTiefer(q));
   }
-  private looksForDemo(): CarLook[] { return [{ car: this.saved.car, color: this.saved.color }, ...DEMO.slice(1)]; }
+  private looksForDemo(): CarLook[] { return [{ car: this.saved.car, color: this.saved.color, deko: this.saved.deko }, ...DEMO.slice(1)]; }
   private startDemo(): void {
     const sim = new Sim(getTrack(this.view.trackId), 4); sim.cars.forEach((c, i) => { c.s = 150 - i * 26; c.v = 30; });
     this.demo = { sim, prev: sim.cars.map((c, i) => copyCar(c, newCar(i))), bots: sim.cars.map((_, i) => new Bot(sim, i, 0.74 + i * 0.015)), acc: 0 };
@@ -124,7 +131,7 @@ export class Game {
         if (m.room.phase === 'lobby' && this.state !== 'lobby') void this.insZimmer('lobby'); break;
       case 'room':
         this.ui.room(m.room, this.conn.you);
-        if (m.room.phase === 'lobby') { if (this.state !== 'lobby') void this.insZimmer('lobby'); if (this.bereit) this.view.prepare(m.room.track); }
+        if (m.room.phase === 'lobby') { if (this.state !== 'lobby') void this.insZimmer('lobby'); vorladen(m.room.track, this.view.quality); }
         break;
       case 'race': void this.startRace(m); break;
       case 's': this.rc?.handle(m); break;
@@ -135,7 +142,7 @@ export class Game {
   }
   private async startRace(m: Extract<ServerMsg, { t: 'race' }>): Promise<void> {
     const rc = new RaceClient(this.conn, m.race, m.tick, m.state), room = this.conn.room!;
-    this.loadToken++; this.rc = rc; this.play.reset(); this.finishAt = -1; this.lightsShown = -1; this.lastLap = 0; this.autopilot = null;
+    this.loadToken++; this.rc = rc; this.play.reset(); this.finishAt = -1; this.lightsShown = -1; this.lastLap = 0; this.treffer = 0; this.autopilot = null;
     this.introDone = m.tick > RACE.intro;
     rc.onEvent = e => this.raceEvent(e);
     rc.onAdvance = t => this.play.push(t, rc.cur);
@@ -143,14 +150,14 @@ export class Game {
     await this.easeOff();
     if (this.view.trackId !== m.race.track) this.ui.cover(true);
     await this.view.load(m.race.track);
-    const looks: (CarLook | null)[] = [null, null, null, null]; for (const p of room.players) looks[p.slot] = { car: p.car, color: p.color };
-    await this.view.setCars(looks);
+    const looks: (CarLook | null)[] = [null, null, null, null]; for (const p of room.players) looks[p.slot] = { car: p.car, color: p.color, deko: p.deko };
+    await this.view.setCars(looks); await this.view.setChaos(m.race.modus === 'chaos');
     if (this.rc !== rc) return;
     this.bereit = true; this.view.hidePodium(); this.view.rig.snap(); this.state = 'race'; this.input.enabled = true; this.tempo.start();
     this.ui.map(rc.sim.track);
     const name = TRACK_DEFS[m.race.track].name;
     if (this.introDone) this.ui.show('race'); else { this.ui.intro(name, m.race.laps, room.players); this.ui.show('intro'); }
-    this.ui.cover(false); this.audio.scene(m.race.track);
+    this.view.aufwaermen(() => this.frame(1 / 60)); this.ui.cover(false); this.audio.scene(m.race.track);
   }
 
   private raceEvent(e: RaceEvent): void {
@@ -162,6 +169,7 @@ export class Game {
       if (mine && e.type === 'finish') { this.finishAt = 0; this.play.start(e.tick); this.ui.finish(e.place, e.time); }
     } else {
       this.view.event(e);
+      if (e.type === 'treffer' && e.von === rc.me && !e.schild) this.treffer++;
       // Wenn ein anderer rausfliegt, soll man sich freuen dürfen. Höchstens alle acht Sekunden.
       if (!mine && e.type === 'crash' && !rc.finished[rc.me] && performance.now() - this.crashNews > 8000) { this.crashNews = performance.now(); const p = this.conn.room?.players.find(q => q.slot === e.car); if (p) this.ui.banner(`${p.name} fliegt aus der Kurve!`); }
       if (mine && e.type === 'crash') rig.kick(0.85);
@@ -174,22 +182,39 @@ export class Game {
 
   private showResults(st: Standing[]): void {
     this.standings = st; const room = this.conn.room; if (!room) return;
-    const rows = st.flatMap(s => { const p = room.players.find(q => q.slot === s.slot); return p ? [{ ...s, name: p.name, color: p.color, car: p.car as CarId, me: s.slot === this.conn.you }] : []; });
+    const rows = st.flatMap(s => { const p = room.players.find(q => q.slot === s.slot); return p ? [{ ...s, name: p.name, color: p.color, car: p.car as CarId, deko: p.deko, me: s.slot === this.conn.you }] : []; });
     this.rc = null; this.input.enabled = false; this.state = 'results'; this.play.reset();
-    void this.view.empty(); void this.view.load(room.track).then(() => this.view.showPodium(rows.map(r => ({ car: r.car, color: r.color }))));
-    this.ui.results(rows); this.ui.show('results'); this.audio.scene('menu');
+    // Nach dem letzten Rennen eines Grand Prix steht die Gesamtwertung auf dem Podest, sonst das Rennen.
+    const cup = room.cup?.ende ? room.cup.punkte : null, oben = cup ? [...rows].sort((a, b) => (cup[b.slot] ?? 0) - (cup[a.slot] ?? 0) || a.place - b.place) : rows;
+    void this.view.empty(); void this.view.load(room.track).then(() => this.view.showPodium(oben.map(r => ({ car: r.car, color: r.color, deko: r.deko }))));
+    this.ui.results(rows); this.zaehle(st, room); this.ui.show('results'); this.audio.scene('menu');
+  }
+
+  /** Garage: Rennen, Siege und Bestzeiten mitzählen und melden, was neu frei ist. */
+  private zaehle(st: Standing[], room: RoomInfo): void {
+    const ich = st.find(s => s.slot === this.conn.you), alt = this.saved.stand; if (!ich) return;
+    const s = { ...alt, beste: { ...alt.beste }, treffer: alt.treffer + this.treffer }; this.treffer = 0;
+    if (ich.finished) {
+      s.rennen++; if (ich.place === 1) { s.siege++; if (room.modus === 'chaos') s.chaosSiege++; } if (ich.place <= 3) s.podest++;
+      // Bei Gleichstand zählt der Platz im letzten Rennen nicht, beide haben gewonnen.
+      const c = room.cup; if (c?.ende && (c.punkte[ich.slot] ?? 0) >= Math.max(...Object.values(c.punkte))) s.cups++;
+    }
+    if (ich.best !== null) s.beste[room.track] = Math.min(ich.best, s.beste[room.track] ?? Infinity);
+    this.saved.stand = s; save(this.saved); this.ui.stand(s, neuFrei(alt, s).map(n => n.teil.name));
   }
 
   async stage(o: Stage): Promise<void> {
     this.state = 'stage'; document.querySelector<HTMLElement>('#ui')!.style.display = 'none';
     const v = this.view; if (o.track) await v.load(o.track);
     await v.setCars(o.cars ?? this.looksForDemo());
+    await v.setChaos(!!o.chaos);
     const sim = new Sim(v.track, 4), bots = sim.cars.map((_, i) => new Bot(sim, i, 0.9, false)); sim.cars.forEach((c, i) => { c.s = (o.s ?? 20) + (i === 0 ? 0 : [0, 7, -1, 8][i]) + 1000 * v.track.length; c.v = o.v ?? 40; c.lane = c.from = [1, 2, 0, 3][i]; });
     const prev = sim.cars.map((c, i) => copyCar(c, newCar(i))); v.rig.mode = o.mode ?? 'chase'; v.rig.snap();
     for (let k = 0; k < (o.frames ?? 30); k++) {
       sim.cars.forEach((c, i) => copyCar(c, prev[i])); if (o.crash === k) sim.crash(0, 1);
+      if (o.chaos?.auto) Object.assign(sim.cars[0], o.chaos.auto);
       if (o.v !== 0) sim.step(bots.map(b => b.drive())); for (const e of sim.events) v.event(e); sim.events.length = 0;
-      v.place(prev, sim.cars, 1, DT, o.mode === 'cockpit' ? 0 : -1); const p = v.poses[0], cam = v.camera;
+      v.place(prev, sim.cars, 1, DT, o.mode === 'cockpit' ? 0 : -1); if (o.chaos) v.chaosBild(DT, (o.chaos.uhr ?? 600) + k, o.chaos.welt ?? null, 0); const p = v.poses[0], cam = v.camera;
       if (o.pos) { cam.position.set(...o.pos); cam.up.set(0, 1, 0); cam.lookAt(...(o.target ?? [0, 0, 0])); cam.fov = o.fov ?? 50; cam.updateProjectionMatrix(); }
       else if (o.rel) { cam.position.copy(p.pos).addScaledVector(p.fwd, o.rel[0]).addScaledVector(p.up, o.rel[1]).addScaledVector(p.right, o.rel[2]); cam.up.set(0, 1, 0); cam.lookAt(p.pos.x, p.pos.y + 0.6, p.pos.z); cam.fov = o.fov ?? 35; cam.updateProjectionMatrix(); }
       else v.rig.update(DT, p, sim.cars[0], o.lookX ?? 0, o.lookY ?? 0);
@@ -201,6 +226,7 @@ export class Game {
     if (this.state === 'stage') return;
     if (!this.bereit && this.state !== 'menu' || !this.ui) return;
     this.input.menu = this.ui.menuOpen; this.input.update(dt);
+    if (this.tempo.bild(dt)) { this.view.scale = this.tempo.scale; this.view.resize(); }
     if (this.state === 'race' && this.rc) this.raceFrame(dt, this.rc);
     else {
       if (this.state === 'results') this.view.podiumTick(dt);
@@ -210,7 +236,6 @@ export class Game {
 
   private raceFrame(dt: number, rc: RaceClient): void {
     const v = this.view;
-    if (this.tempo.bild(dt)) { v.scale = this.tempo.scale; v.resize(); }
     rc.update(dt, () => (this.autopilot && rc.tick > rc.race.green ? this.autopilot.drive() : this.input.sample()));
     const slow = this.play.update(dt, rc.tick), me = rc.me;
     if (slow) v.place(slow.prev, slow.cur, slow.alpha, dt, -1); else v.place(rc.prev, rc.cur, rc.alpha, dt, me);
@@ -221,6 +246,7 @@ export class Game {
     else v.rig.update(dt, pose, car, this.input.look.x, this.input.look.y);
     if (u >= 1 && !this.introDone) { this.introDone = true; this.ui.show('race'); v.rig.snap(); }
     if (u >= 1) this.lights(rc);
+    if (rc.race.modus === 'chaos') v.chaosBild(dt, rc.tick + rc.alpha - rc.race.green, rc.welt, (rc.tick + rc.alpha - rc.weltTick) / TICK_RATE);
     this.ui.frame(dt); v.render(dt, { focus: pose.pos, speed: v.rig.mode === 'sky' ? 0 : Math.min(1, pose.speed / 64) }); this.ui.overlay();
     this.audio.update(dt, rc.race.slots.map(i => ({ car: rc.cur[i], pose: v.poses[i], me: i === me, active: rc.cur[i].active })), v.camera, slow ? this.play.speed : 1);
     if ((this.hudT += dt) > 1 / 30) { this.hudT = 0; this.hud(rc); }
@@ -241,6 +267,7 @@ export class Game {
       time: f ? f.time : Math.max(0, rc.time), best: laps.length ? Math.min(...laps) : null, kmh: Math.round(c.v * KMH), danger: c.mode === MODE.crash ? 0 : Math.min(1, Math.max(0, (c.load - 0.7) * 0.9) + c.risk),
       crashed: c.mode === MODE.crash, finished: !!f, stalled: rc.stalled, camera: this.view.rig.mode,
       dots, order: rc.order(),
+      chaos: rc.race.modus !== 'chaos' ? null : { item: c.item, menge: c.menge, wurf: c.wurf > 0, turbo: Math.min(1, c.turbo / DAUER.turbo), schild: c.schild / DAUER.schild, haftung: c.haftung / DAUER.haftung, blitz: c.blitz / DAUER.blitz, oel: c.oel / DAUER.oel, geist: c.geist / DAUER.geist },
     });
   }
 }

@@ -1,4 +1,4 @@
-import { PROTOCOL, type ClientMsg, type ErrorCode, type RoomInfo, type ServerMsg } from '../../shared/protocol.ts';
+import { PROTOCOL, type ClientMsg, type Deko, type ErrorCode, type RoomInfo, type ServerMsg } from '../../shared/protocol.ts';
 import type { Draht } from './peer.ts';
 
 /** GitHub Pages hat keinen Server: Dort läuft der Raum im Browser des Gastgebers (siehe peer.ts). */
@@ -8,7 +8,9 @@ async function leitung(first: ClientMsg): Promise<Draht> {
   return new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 }
 
-export interface Profile { name: string; car: string; color: string }
+export interface Profile { name: string; car: string; color: string; deko: Deko }
+/** Nur was der Raum wissen muss, nicht die ganzen Spieldaten. */
+const nur = ({ name, car, color, deko }: Profile): Profile => ({ name, car, color, deko });
 type Handler = (m: ServerMsg) => void;
 const KEY = 'loopline.sitz';
 
@@ -22,17 +24,17 @@ export class Connection {
   onStatus: (s: 'online' | 'reconnecting' | 'lost') => void = () => {};
 
   private ws: Draht | null = null;
-  private token = ''; private code = ''; private profile: Profile = { name: '', car: 'sport', color: '#c8372d' };
+  private token = ''; private code = ''; private profile: Profile = { name: '', car: 'sport', color: '#c8372d', deko: { lack: 0, felge: 0, aufkleber: 0 } };
   private closing = false; private lostAt = 0; private timer = 0; private retry = 0; private versuch = 0;
 
   async create(profile: Profile, test?: { bots: number; track?: string }): Promise<void> {
-    this.profile = profile;
-    await this.open({ t: 'create', v: PROTOCOL, ...profile, ...(test ? { test: true, bots: test.bots, track: test.track } : {}) });
+    this.profile = nur(profile);
+    await this.open({ t: 'create', v: PROTOCOL, ...this.profile, ...(test ? { test: true, bots: test.bots, track: test.track } : {}) });
   }
   async join(code: string, profile: Profile): Promise<void> {
-    this.profile = profile;
+    this.profile = nur(profile);
     const seat = Connection.savedSeat();
-    await this.open({ t: 'join', v: PROTOCOL, code, ...profile, token: seat?.code === code ? seat.token : undefined });
+    await this.open({ t: 'join', v: PROTOCOL, code, ...this.profile, token: seat?.code === code ? seat.token : undefined });
   }
   static savedSeat(): { code: string; token: string } | null { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null'); } catch { return null; } }
 

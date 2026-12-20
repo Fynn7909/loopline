@@ -4,7 +4,12 @@ Slotcar-Rennen mit Loopings für 2 bis 4 Freunde, direkt im Browser.
 
 **Spielen:** https://fynn7909.github.io/loopline/
 
-Drei Strecken (Kinderzimmer, Wohnzimmer, Küstenring) und vier Autos. Einer erstellt einen Raum, die anderen treten mit dem Code bei. Läuft mit Tastatur, Controller und Touch.
+Einer erstellt einen Raum, die anderen treten mit dem Code bei. Freie Plätze füllen Bots, man kann also auch allein fahren. Läuft mit Tastatur, Controller und Touch.
+
+- **Rennen:** Kinderzimmer, Wohnzimmer bei Nacht und Küstenring. Ohne Items.
+- **Chaos:** Zuckerland, Vulkaninsel und Weltraum. Mit zehn Items (Leertaste oder E, Controller A oder RB) und Fallen auf der Bahn.
+- **Grand Prix:** alle Strecken eines Modus nacheinander, mit Punkten und Pokal.
+- **Garage:** vier Autos mit eigenen Stärken. Lacke, Felgen und Aufkleber schaltet man im Rennen frei, sie sind reine Optik.
 
 ## Online-Spiel
 

@@ -15,6 +15,7 @@ export class Input {
 
   private keys = new Set<string>();
   private laneQueue: number[] = [];
+  private einsatz = false;
   private padLane = 0; private padBtns = 0;
   private idle = 0;
   private drag = new Map<number, { x: number; y: number }>();
@@ -29,6 +30,7 @@ export class Input {
       if (!this.enabled) return;
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.lane(-1);
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.lane(1);
+      if (e.code === 'Space' || e.code === 'KeyE') this.item();
       if (e.code === 'KeyC' && !this.menu) this.onCamera();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -48,6 +50,9 @@ export class Input {
 
   lane(dir: number): void { if (this.enabled && !this.menu && this.laneQueue.length < 2) this.laneQueue.push(dir); }
 
+  /** Item einsetzen (Chaos-Modus). */
+  item(): void { if (this.enabled && !this.menu) this.einsatz = true; }
+
   private addLook(dx: number, dy: number): void {
     this.look.x = wrapPi(this.look.x + dx);
     this.look.y = Math.max(-0.55, Math.min(1.15, this.look.y + dy));
@@ -59,7 +64,7 @@ export class Input {
     const pad = navigator.getGamepads?.().find(p => p && p.connected);
     if (pad) {
       const b = (i: number) => pad.buttons[i]?.value ?? 0;
-      const btn = (b(14) > 0.5 ? 1 : 0) | (b(15) > 0.5 ? 2 : 0) | (b(3) > 0.5 ? 4 : 0) | (b(9) > 0.5 ? 8 : 0);
+      const btn = (b(14) > 0.5 ? 1 : 0) | (b(15) > 0.5 ? 2 : 0) | (b(3) > 0.5 ? 4 : 0) | (b(9) > 0.5 ? 8 : 0) | (b(0) > 0.5 || b(5) > 0.5 ? 16 : 0);
       const pressed = btn & ~this.padBtns; this.padBtns = btn;
       const x = pad.axes[0] ?? 0, dir = x < -0.6 ? -1 : x > 0.6 ? 1 : Math.abs(x) < 0.35 ? 0 : this.padLane;
       if (dir !== this.padLane) { if (dir) this.lane(dir); this.padLane = dir; }
@@ -67,6 +72,7 @@ export class Input {
       if (pressed & 2) this.lane(1);
       if (pressed & 4 && this.enabled && !this.menu) this.onCamera();
       if (pressed & 8) this.onMenu();
+      if (pressed & 16) this.item();
       if (pressed || b(6) > 0.1 || b(7) > 0.1 || Math.abs(x) > 0.6) this.lastDevice = 'pad';
       const rx = pad.axes[2] ?? 0, ry = pad.axes[3] ?? 0;
       if (this.enabled && !this.menu && Math.hypot(rx, ry) > 0.18) this.addLook(rx * dt * 3 * this.sensitivity, ry * dt * 2 * this.sensitivity);
@@ -82,13 +88,14 @@ export class Input {
   /** Einmal pro Physikschritt. */
   sample(): CarInput {
     const o = this.out, k = this.keys;
-    if (!this.enabled || this.menu) { o.throttle = 0; o.brake = 0; o.lane = 0; this.laneQueue.length = 0; return o; }
+    if (!this.enabled || this.menu) { o.throttle = 0; o.brake = 0; o.lane = 0; o.use = false; this.einsatz = false; this.laneQueue.length = 0; return o; }
     const pad = navigator.getGamepads?.().find(p => p && p.connected);
     const q = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 15) / 15;
     const rt = pad?.buttons[7]?.value ?? 0, lt = pad?.buttons[6]?.value ?? 0;
     o.throttle = q(Math.max(k.has('KeyW') || k.has('ArrowUp') ? 1 : 0, this.touch.throttle, rt < 0.06 ? 0 : rt));
     o.brake = q(Math.max(k.has('KeyS') || k.has('ArrowDown') ? 1 : 0, this.touch.brake, lt < 0.06 ? 0 : lt));
     o.lane = this.laneQueue.shift() ?? 0;
+    o.use = this.einsatz; this.einsatz = false;
     return o;
   }
 }

@@ -1,8 +1,9 @@
 import { Bot } from '../shared/bot.ts';
+import { Chaos } from '../shared/chaos.ts';
 import { DRIVE, TICK_RATE } from '../shared/config.ts';
 import {
-  CAR_IDS, cleanCar, cleanColor, cleanName, decodeBrake, decodeLane, decodeThrottle, packCar, PLAY_TRACKS,
-  type CarId, type ClientMsg, type Phase, type RaceEvent, type RoomInfo, type ServerMsg, type Standing,
+  CAR_IDS, cleanCar, cleanColor, cleanDeko, cleanName, decodeBrake, decodeLane, decodeThrottle, decodeUse, gueltigeEingabe, MODI, packCar, PLAY_TRACKS, PUNKTE, STAERKEN, streckenVon,
+  type CarId, type ClientMsg, type Cup, type Deko, type Modus, type Phase, type Staerke, type RaceEvent, type RoomInfo, type ServerMsg, type Standing,
 } from '../shared/protocol.ts';
 import { allRedTick, LAP_CHOICES, MAX_PLAYERS, RACE } from '../shared/race.ts';
 import { MODE, Sim, type CarInput } from '../shared/sim.ts';
@@ -12,13 +13,17 @@ import { getTrack, TRACK_DEFS } from '../shared/track/defs.ts';
 export interface Leitung { readonly readyState: number; send(s: string): void; close(code?: number): void }
 const zufall = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
+/** Fahrkönnen der Bots: Anteil der Haftgrenze, den sie ausfahren. */
+const KOENNEN: Record<Staerke, number> = { leicht: 0.68, mittel: 0.82, schwer: 0.94 };
+const BOT_NAMEN = ['Schraube', 'Turbina', 'Kurbel', 'Zündkerze', 'Kolbi', 'Ritzel', 'Auspuffi', 'Bremsine'];
+const BOT_FARBEN = ['#2f6fd0', '#e0a526', '#3a9a62', '#6b4bb3'];
 interface Player {
   slot: number; name: string; car: CarId; color: string; token: string;
-  ready: boolean; again: boolean; bot: boolean; ws: Leitung | null; lostAt: number;
-  inputs: Map<number, number>; newest: number; last: CarInput; silent: number; lateLane: number;
+  ready: boolean; again: boolean; bot: boolean; staerke: Staerke | null; deko: Deko; ws: Leitung | null; lostAt: number;
+  inputs: Map<number, number>; newest: number; last: CarInput; silent: number; lateLane: number; lateUse: boolean;
 }
 interface RaceRun {
-  id: number; sim: Sim; tick: number; green: number; laps: number; trackLen: number;
+  id: number; chaos: Chaos | null; sim: Sim; tick: number; green: number; laps: number; trackLen: number;
   slots: number[]; bots: (Bot | null)[]; drivers: (Bot | null)[];
   lapTicks: number[]; lapTimes: number[][]; finish: ({ place: number; time: number } | null)[]; crashes: number[];
   falseStart: boolean[]; places: number; firstFinish: number; endAt: number; inputs: CarInput[]; events: RaceEvent[];
@@ -32,6 +37,8 @@ export class Room {
   phase: Phase = 'lobby';
   track: string = PLAY_TRACKS[0];
   laps = 3;
+  modus: Modus = 'rennen';
+  cup: Cup | null = null;
   emptySince = 0;
   private race: RaceRun | null = null;
   private results: Standing[] = [];
@@ -45,12 +52,12 @@ export class Room {
     const weg = (x: string) => this.players.some(p => [1, 3, 5].reduce((d, i) => d + Math.abs(parseInt(p.color.slice(i, i + 2), 16) - parseInt(x.slice(i, i + 2), 16)), 0) < 60);
     return weg(c) ? ['#c8372d', '#2f6fd0', '#e0a526', '#3a9a62', '#e8e6e0', '#6b4bb3'].find(x => !weg(x)) ?? c : c;
   }
-  add(ws: Leitung | null, o: { name: string; car: string; color: string }): Player | null {
-    const slot = [0, 1, 2, 3].find(s => !this.players.some(p => p.slot === s));
+  add(ws: Leitung | null, o: { name: string; car: string; color: string; deko?: unknown }, wunsch?: number): Player | null {
+    const slot = (wunsch === undefined ? [0, 1, 2, 3] : [wunsch]).find(s => !this.players.some(p => p.slot === s));
     if (slot === undefined || this.players.length >= MAX_PLAYERS) return null;
     const p: Player = {
       slot, name: cleanName(o.name) || `Fahrer ${slot + 1}`, car: cleanCar(o.car), color: this.freeColor(cleanColor(o.color)), token: zufall(),
-      ready: !ws, again: false, bot: !ws, ws, lostAt: 0, inputs: new Map(), newest: 0, last: { throttle: 0, brake: 0, lane: 0 }, silent: 0, lateLane: 0,
+      ready: !ws, again: false, bot: !ws, staerke: ws ? null : 'mittel', deko: cleanDeko(o.deko), ws, lostAt: 0, inputs: new Map(), newest: 0, last: { throttle: 0, brake: 0, lane: 0 }, silent: 0, lateLane: 0, lateUse: false,
     };
     // Gleiche Namen unterscheidbar machen
     const base = p.name; let n = 2;
@@ -59,8 +66,21 @@ export class Room {
     return p;
   }
   addBots(n: number): void {
-    const colors = ['#2f6fd0', '#e0a526', '#3a9a62'];
-    for (let i = 0; i < n; i++) this.add(null, { name: `Testfahrer ${i + 1}`, car: CAR_IDS[(i + 1) % 4], color: colors[i % 3] });
+    for (let i = 0; i < n; i++) this.setzeBot([0, 1, 2, 3].find(s => !this.players.some(p => p.slot === s)) ?? -1, 'mittel');
+  }
+  /** Bot setzen, umstellen oder (null) wegnehmen. Plätze mit Menschen bleiben unberührt. */
+  private setzeBot(slot: number, staerke: Staerke | null): void {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PLAYERS || (staerke !== null && !STAERKEN.includes(staerke))) return;
+    const da = this.players.find(p => p.slot === slot);
+    if (da && !da.bot) return;
+    if (staerke === null) { this.players = this.players.filter(p => p !== da); return; }
+    const p = da ?? this.add(null, { name: BOT_NAMEN.filter(n => !this.players.some(q => q.name === n))[Math.floor(Math.random() * 4)], car: CAR_IDS[Math.floor(Math.random() * CAR_IDS.length)], color: BOT_FARBEN[slot] }, slot);
+    if (p) p.staerke = staerke;
+  }
+  /** Voller Raum, aber ein Bot sitzt drin: Der macht einem Menschen Platz. */
+  platzMachen(): void {
+    if (this.players.length < MAX_PLAYERS || this.phase === 'race') return;
+    const b = this.players.filter(p => p.bot).at(-1); if (b) this.players = this.players.filter(p => p !== b);
   }
   attach(p: Player, ws: Leitung): void {
     if (p.ws && p.ws !== ws) { this.send(p, { t: 'error', code: 'replaced' }); p.ws.close(4001); }
@@ -100,8 +120,8 @@ export class Room {
 
   // ---------- Nachrichten ----------
   info(): RoomInfo {
-    return { code: this.code, phase: this.phase, host: this.host, track: this.track, laps: this.laps,
-      players: this.players.map(p => ({ slot: p.slot, name: p.name, car: p.car, color: p.color, ready: p.ready, connected: p.bot || !!p.ws, bot: p.bot, again: p.again })) };
+    return { code: this.code, phase: this.phase, host: this.host, track: this.track, laps: this.laps, modus: this.modus, cup: this.cup,
+      players: this.players.map(p => ({ slot: p.slot, name: p.name, car: p.car, color: p.color, ready: p.ready, connected: p.bot || !!p.ws, bot: p.bot, staerke: p.staerke, deko: p.deko, again: p.again })) };
   }
   private changed(): void { this.broadcast({ t: 'room', room: this.info() }); }
   send(p: Player, m: ServerMsg): void { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(m)); }
@@ -114,22 +134,28 @@ export class Room {
         if (m.name !== undefined) { const n = cleanName(m.name); if (n && !this.players.some(q => q !== p && q.name === n)) p.name = n; }
         if (m.car !== undefined) p.car = cleanCar(m.car);
         if (m.color !== undefined) p.color = cleanColor(m.color);
+        if (m.deko !== undefined) p.deko = cleanDeko(m.deko);
         if (typeof m.ready === 'boolean' && this.phase === 'lobby') p.ready = m.ready;
         this.changed(); break;
       }
       case 'host':
         if (p.slot !== this.host || this.phase !== 'lobby') return;
-        if (typeof m.track === 'string' && Object.hasOwn(TRACK_DEFS, m.track) && (this.test || (PLAY_TRACKS as readonly string[]).includes(m.track))) this.track = m.track;
+        if (MODI.includes(m.modus as Modus) && m.modus !== this.modus) { this.modus = m.modus!; this.track = streckenVon(this.modus)[0]; this.cup &&= this.neuerCup(); }
+        if (typeof m.cup === 'boolean') this.cup = m.cup ? this.neuerCup() : null;
+        if (typeof m.track === 'string' && Object.hasOwn(TRACK_DEFS, m.track) && (this.test || streckenVon(this.modus).includes(m.track))) this.track = m.track;
         if ((LAP_CHOICES as readonly number[]).includes(m.laps as number)) this.laps = m.laps!;
         this.changed(); break;
       case 'start':
         if (p.slot !== this.host || this.phase !== 'lobby') return;
-        if (this.players.length < 2) { this.send(p, { t: 'info', text: 'Es fehlt noch mindestens ein Mitspieler.' }); return; }
+        if (this.players.length < 2) { this.send(p, { t: 'info', text: 'Es fehlt noch ein Gegner. Lade jemanden ein oder setz einen Bot dazu.' }); return; }
         if (this.players.some(q => q !== p && !q.ready)) { this.send(p, { t: 'info', text: 'Noch sind nicht alle bereit.' }); return; }
         this.startRace(); break;
       case 'again':
         if (this.phase !== 'results') return;
         p.again = m.on === true; this.changed(); this.checkAgain(); break;
+      case 'bot':
+        if (p.slot !== this.host || this.phase !== 'lobby') return;
+        this.setzeBot(m.slot, m.staerke); this.changed(); break;
       case 'lobby':
         if (this.phase === 'results' && p.slot === this.host) this.toLobby();
         break;
@@ -139,8 +165,8 @@ export class Room {
         p.silent = 0;
         for (let i = 0; i < m.a.length; i++) {
           const k = m.k + i, v = m.a[i];
-          if (!Number.isInteger(v) || v < 0 || v > 767 || k > r.tick + 240) continue;
-          if (k <= r.tick) { const l = decodeLane(v); if (l && k > r.tick - 20) p.lateLane = l; if (k > p.newest) p.newest = k; continue; }
+          if (!gueltigeEingabe(v) || k > r.tick + 240) continue;
+          if (k <= r.tick) { const l = decodeLane(v); if (k > r.tick - 20) { if (l) p.lateLane = l; if (decodeUse(v)) p.lateUse = true; } if (k > p.newest) p.newest = k; continue; }
           p.inputs.set(k, v); if (k > p.newest) p.newest = k;
         }
         break;
@@ -151,29 +177,37 @@ export class Room {
 
   private checkAgain(): void {
     const here = this.players.filter(p => p.ws);
-    if (this.phase === 'results' && this.players.length >= 2 && here.length && here.every(p => p.again) && this.players.every(p => p.bot || p.ws)) this.startRace();
+    if (this.phase === 'results' && this.players.length >= 2 && here.length && here.every(p => p.again) && this.players.every(p => p.bot || p.ws)) this.weiter();
+  }
+  private neuerCup(): Cup { return { runde: 1, von: streckenVon(this.modus).length, punkte: {}, ende: false }; }
+  /** Nächstes Rennen: im Grand Prix die nächste Strecke, nach der Gesamtwertung ein neuer. */
+  private weiter(): void {
+    if (this.cup) { if (this.cup.ende) this.cup = this.neuerCup(); else this.cup = { ...this.cup, runde: this.cup.runde + 1 }; }
+    this.startRace();
   }
   private toLobby(): void {
+    if (this.cup) this.cup = this.neuerCup();
     this.phase = 'lobby'; this.race = null;
     for (const p of this.players) { p.ready = p.bot; p.again = false; }
     this.changed();
   }
 
   // ---------- Rennen ----------
-  private raceInit(r: RaceRun) { return { id: r.id, track: this.track, laps: r.laps, green: r.green, slots: r.slots }; }
+  private raceInit(r: RaceRun) { return { id: r.id, track: this.track, laps: r.laps, green: r.green, slots: r.slots, autos: Array.from({ length: MAX_PLAYERS }, (_, i) => this.players.find(p => p.slot === i)?.car ?? null), modus: this.modus }; }
   private startRace(): void {
-    const track = getTrack(this.track), sim = new Sim(track, MAX_PLAYERS);
+    if (this.cup) this.track = streckenVon(this.modus)[this.cup.runde - 1];
+    const track = getTrack(this.track), sim = new Sim(track, MAX_PLAYERS, Array.from({ length: MAX_PLAYERS }, (_, i) => this.players.find(p => p.slot === i)?.car ?? null));
     const slots = this.players.map(p => p.slot);
     sim.cars.forEach((c, i) => { c.active = slots.includes(i); });
     const N = MAX_PLAYERS, arr = <T>(f: (i: number) => T) => Array.from({ length: N }, (_, i) => f(i));
     this.race = {
-      id: ++this.raceId, sim, tick: 0, green: Math.round(allRedTick() + RACE.holdMin + Math.random() * (RACE.holdMax - RACE.holdMin)),
+      id: ++this.raceId, chaos: this.modus === 'chaos' ? new Chaos(sim) : null, sim, tick: 0, green: Math.round(allRedTick() + RACE.holdMin + Math.random() * (RACE.holdMax - RACE.holdMin)),
       laps: this.laps, trackLen: track.length, slots,
-      bots: arr(i => (this.players.find(p => p.slot === i)?.bot ? new Bot(sim, i, 0.8 + i * 0.035) : null)), drivers: arr(() => null),
+      bots: arr(i => { const s = this.players.find(p => p.slot === i)?.staerke; return s ? new Bot(sim, i, KOENNEN[s] + i * 0.008) : null; }), drivers: arr(() => null),
       lapTicks: arr(() => 0), lapTimes: arr(() => []), finish: arr(() => null), crashes: arr(() => 0), falseStart: arr(() => false),
       places: 0, firstFinish: 0, endAt: 0, inputs: arr(() => ({ throttle: 0, brake: 0, lane: 0 })), events: [],
     };
-    for (const p of this.players) { p.inputs.clear(); p.newest = 0; p.silent = 0; p.lateLane = 0; p.again = false; p.last = { throttle: 0, brake: 0, lane: 0 }; }
+    for (const p of this.players) { p.inputs.clear(); p.newest = 0; p.silent = 0; p.lateLane = 0; p.lateUse = false; p.again = false; p.last = { throttle: 0, brake: 0, lane: 0 }; }
     this.phase = 'race';
     this.changed();
     this.broadcast({ t: 'race', race: this.raceInit(this.race), tick: 0 });
@@ -183,10 +217,11 @@ export class Room {
     const v = p.inputs.get(r.tick);
     if (v !== undefined) {
       p.inputs.delete(r.tick);
-      p.last.throttle = decodeThrottle(v); p.last.brake = decodeBrake(v); p.last.lane = decodeLane(v);
-    } else { p.last.lane = 0; if (++p.silent > 30) { p.last.throttle = 0; p.last.brake = p.ws ? 0 : 0.25; } }
+      p.last.throttle = decodeThrottle(v); p.last.brake = decodeBrake(v); p.last.lane = decodeLane(v); p.last.use = decodeUse(v);
+    } else { p.last.lane = 0; p.last.use = false; if (++p.silent > 30) { p.last.throttle = 0; p.last.brake = p.ws ? 0 : 0.25; } }
     if (p.lateLane) { p.last.lane ||= p.lateLane; p.lateLane = 0; }
-    o.throttle = p.last.throttle; o.brake = p.last.brake; o.lane = p.last.lane;
+    if (p.lateUse) { p.last.use = true; p.lateUse = false; }
+    o.throttle = p.last.throttle; o.brake = p.last.brake; o.lane = p.last.lane; o.use = p.last.use;
   }
 
   /** Ein Schritt, 60 Mal pro Sekunde. */
@@ -199,22 +234,24 @@ export class Room {
     for (const p of this.players) {
       const i = p.slot, o = r.inputs[i];
       if (!r.slots.includes(i)) continue;
-      if (p.bot) { const b = r.tick > r.green ? r.bots[i]!.drive() : null; o.throttle = b?.throttle ?? 0; o.brake = b?.brake ?? 0; o.lane = b?.lane ?? 0; }
+      if (p.bot) { const b = r.tick > r.green ? r.bots[i]!.drive() : null; o.throttle = b?.throttle ?? 0; o.brake = b?.brake ?? 0; o.lane = b?.lane ?? 0; o.use = !!b && !!r.chaos?.botNutzt(i); }
       else this.inputFor(p, r, o);
       if (!p.bot && r.tick >= allRedTick() && r.tick < r.green && o.throttle > 0.2 && !r.falseStart[i]) {
         r.falseStart[i] = true; sim.cars[i].hold = Math.round(DRIVE.falseStartPenalty * TICK_RATE);
         r.events.push({ type: 'falsestart', car: i, tick: r.tick });
       }
-      if (r.finish[i]) { const d = r.drivers[i]!.drive(); o.throttle = d.throttle; o.brake = d.brake; o.lane = 0; sim.cars[i].ghost = 60; }
+      if (r.finish[i]) { const d = r.drivers[i]!.drive(); o.throttle = d.throttle; o.brake = d.brake; o.lane = 0; o.use = false; sim.cars[i].ghost = 60; }
       else if (!p.bot && !p.ws) sim.cars[i].ghost = Math.max(sim.cars[i].ghost, 30); // Verbindungsverlust: kein Hindernis
     }
+    sim.uhr = r.chaos ? r.tick - r.green : -1;
     sim.step(r.inputs, r.tick <= r.green);
+    if (r.tick > r.green) r.chaos?.step(r.inputs, i => !!r.finish[i]);
     for (const e of sim.events) { if (e.type === 'crash') r.crashes[e.car]++; r.events.push({ ...e, tick: r.tick }); }
     sim.events.length = 0;
     this.laps_(r);
     if (r.tick % 3 === 0) {
       const c = sim.cars.map(packCar), e = r.events; r.events = [];
-      for (const p of this.players) if (p.ws) this.send(p, { t: 's', k: r.tick, m: p.newest ? p.newest - r.tick : -999, c, e });
+      for (const p of this.players) if (p.ws) this.send(p, { t: 's', k: r.tick, m: p.newest ? p.newest - r.tick : -999, c, e, w: r.chaos?.welt() });
     }
     if (r.endAt && r.tick >= r.endAt) this.finishRace(r);
   }
@@ -243,6 +280,8 @@ export class Room {
     }
     if (r.endAt) return;
     const open = this.players.filter(p => r.slots.includes(p.slot) && !r.finish[p.slot] && (p.bot || p.ws));
+    // Sind alle Menschen im Ziel, müssen sie nicht lange auf langsame Bots warten.
+    if (open.length && r.firstFinish && open.every(p => p.bot) && this.players.every(p => p.bot || p.ws)) { r.endAt = r.tick + RACE.botsNoch; return; }
     if (!open.length && !this.players.some(p => !p.bot && !p.ws && r.slots.includes(p.slot) && !r.finish[p.slot] && !r.firstFinish)) r.endAt = r.tick + RACE.outro;
     else if (r.firstFinish && r.tick > r.firstFinish + RACE.finishWindow) r.endAt = r.tick + 30;
   }
@@ -251,10 +290,16 @@ export class Room {
     const list = r.slots.filter(i => this.players.some(p => p.slot === i)).map(i => ({ i, f: r.finish[i], s: r.sim.cars[i].s }));
     list.sort((a, b) => (a.f && b.f ? a.f.place - b.f.place : a.f ? -1 : b.f ? 1 : b.s - a.s));
     this.results = list.map((x, k) => ({ slot: x.i, place: k + 1, time: x.f?.time ?? null, best: r.lapTimes[x.i].length ? Math.min(...r.lapTimes[x.i]) : null, laps: r.lapTimes[x.i], crashes: r.crashes[x.i], finished: !!x.f }));
+    if (this.cup) {
+      const punkte = { ...this.cup.punkte };
+      for (const s of this.results) punkte[s.slot] = (punkte[s.slot] ?? 0) + (s.finished || this.players.find(p => p.slot === s.slot)?.bot ? PUNKTE[s.place - 1] : 0);
+      this.cup = { ...this.cup, punkte, ende: this.cup.runde >= this.cup.von };
+    }
     this.phase = 'results'; this.race = null;
     for (const p of this.players) { p.again = p.bot; p.ready = p.bot; }
-    this.broadcast({ t: 'results', standings: this.results });
+    // Erst der Raum mit dem neuen Punktestand: Podest und Garage lesen ihn beim Ergebnis.
     this.changed();
+    this.broadcast({ t: 'results', standings: this.results });
     if (this.players.length < 2) this.toLobby();
   }
 }

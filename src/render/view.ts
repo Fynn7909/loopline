@@ -1,20 +1,23 @@
 import { untergrund } from '../fx/untergrund.ts';
 import * as THREE from 'three';
 import { createCar } from '../cars/index.ts';
-import type { CarModel, Environment, Fx, FxCar, Lighting, Pipeline, Quality } from '../contracts.ts';
-import type { CarId } from '../../shared/protocol.ts';
+import type { CarModel, ChaosFx, Environment, Fx, FxCar, Lighting, Pipeline, Quality } from '../contracts.ts';
+import type { Welt } from '../../shared/chaos.ts';
+import type { CarId, Deko } from '../../shared/protocol.ts';
 import { DRIVE } from '../../shared/config.ts';
 import type { Car, SimEvent } from '../../shared/sim.ts';
 import { getTrack } from '../../shared/track/defs.ts';
 import { newFrame, type Track } from '../../shared/track/track.ts';
 import { createEnvironment } from '../env/index.ts';
+import { createChaosFx } from '../fx/chaos/index.ts';
 import { createFx, createLighting, createPipeline } from '../fx/index.ts';
 import { CameraRig } from './camera.ts';
 import { CarMarks } from './marks.ts';
 import { carPose, newPose, type CarPose } from './pose.ts';
 import { buildTrackMesh } from './trackmesh.ts';
 
-export interface CarLook { car: CarId; color: string }
+export interface CarLook { car: CarId; color: string; deko?: Deko }
+const SERIE: Deko = { lack: 0, felge: 0, aufkleber: 0 }, gleich = (a: Deko = SERIE, b: Deko = SERIE): boolean => a.lack === b.lack && a.felge === b.felge && a.aufkleber === b.aufkleber;
 const RATIO: Record<Quality, number> = { niedrig: 0.75, mittel: 1.25, hoch: 1.5, ultra: 2 };
 const F = newFrame();
 
@@ -43,7 +46,7 @@ export class View {
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = true; this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // Das Nachfragen kostet beim Rennstart fast eine halbe Sekunde.
     this.pipeline = createPipeline(this.renderer); this.pipeline.setQuality(quality);
     this.fx = createFx(this.scene); this.fx.setQuality(quality);
     this.scene.add(this.camera, this.marks.group);
@@ -53,6 +56,11 @@ export class View {
     const w = innerWidth, h = innerHeight;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.pipeline.resize(w, h, Math.min(devicePixelRatio, RATIO[this.quality]) * this.scale);
+  }
+  /** Zwei Bilder hinter dem Ladebild, auch mit allem außerhalb des Blickfelds: Shader und Texturen sind dann da und die Kamerafahrt ruckelt nicht. */
+  aufwaermen(bild: () => void): void {
+    const l: THREE.Object3D[] = []; this.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; l.push(o); } });
+    try { bild(); bild(); } finally { for (const o of l) o.frustumCulled = true; }
   }
   /** Reine Rechenzeit eines Bildes in Millisekunden, unabhängig von der Bildrate des Monitors. */
   messen(bild: () => void): number {
@@ -65,20 +73,13 @@ export class View {
     this.quality = q; this.pipeline.setQuality(q); this.fx.setQuality(q); this.resize();
     const id = this.trackId, looks = [...this.looks]; this.trackId = ''; this.looks = [null, null, null, null];
     if (id) await this.load(id);
-    await this.setCars(looks);
+    await this.setCars(looks); if (this.chaos) await this.setChaos(true);
   }
 
-  /** Umgebung schon bauen, aber noch nicht zeigen. Das nächste load() mit derselben Strecke ist dann fast sofort fertig. */
-  private vorrat: { id: string; quality: Quality; env: Promise<Environment> } | null = null;
-  prepare(id: string): void {
-    const v = this.vorrat; if (id === this.trackId || (v && v.id === id && v.quality === this.quality)) return;
-    this.vorrat = { id, quality: this.quality, env: createEnvironment(id, getTrack(id), this.quality) }; this.vorrat.env.catch(() => { this.vorrat = null; }); if (v) void v.env.then(e => e.dispose(), () => {});
-  }
   load(id: string): Promise<void> { return this.loading = this.loading.then(() => this.loadNow(id), () => this.loadNow(id)); }
   private async loadNow(id: string): Promise<void> {
     if (id === this.trackId) return;
-    const track = getTrack(id), v = this.vorrat, env = await (v && v.id === id && v.quality === this.quality ? v.env : createEnvironment(id, track, this.quality));
-    if (v) { this.vorrat = null; if (v.id !== id || v.quality !== this.quality) void v.env.then(e => e.dispose()); }
+    const track = getTrack(id), env = await createEnvironment(id, track, this.quality);
     this.hidePodium();
     if (this.trackMesh) { this.scene.remove(this.trackMesh, this.env.group); this.trackMesh.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.env.dispose(); this.lighting?.dispose(); }
     this.track = track; this.env = env; this.trackId = id;
@@ -96,18 +97,27 @@ export class View {
   async setCars(looks: (CarLook | null)[]): Promise<void> {
     await Promise.all(looks.map(async (l, i) => {
       const old = this.looks[i];
-      if (l && old && l.car === old.car) { if (l.color !== old.color) { this.models[i]?.setColor(l.color); this.looks[i] = { ...l }; } return; }
+      if (l && old && l.car === old.car) { if (l.color !== old.color) this.models[i]?.setColor(l.color); if (!gleich(l.deko, old.deko)) this.models[i]?.setDeko(l.deko ?? SERIE); this.looks[i] = { ...l }; return; }
       this.looks[i] = l ? { ...l } : null;
       const want = this.looks[i], m = l ? await createCar(l.car, l.color, this.quality) : null;
       if (this.looks[i] !== want) { m?.dispose(); return; }
       const was = this.models[i]; if (was) { this.scene.remove(was.root); was.dispose(); }
-      this.models[i] = m; if (m) { m.setColor(want!.color); m.root.visible = false; this.scene.add(m.root); }
+      this.models[i] = m; if (m) { m.setColor(want!.color); m.setDeko(want!.deko ?? SERIE); m.root.visible = false; this.scene.add(m.root); }
     }));
   }
 
   /** Keine Autos, keine Spuren: Menü. */
-  async empty(): Promise<void> { this.fxCars = []; this.marks.hide(); await this.setCars([null, null, null, null]); this.fxCars = []; }
-  event(e: SimEvent): void { this.fx.event(e, this.fxCars); }
+  async empty(): Promise<void> { this.chaosWeg(); this.fxCars = []; this.marks.hide(); await this.setCars([null, null, null, null]); this.fxCars = []; }
+  event(e: SimEvent): void { this.fx.event(e, this.fxCars); this.chaos?.event(e, this.fxCars); }
+  private chaos: ChaosFx | null = null; private chaosNr = 0;
+  private chaosWeg(): void { this.chaosNr++; this.chaos?.dispose(); this.chaos = null; }
+  /** Kisten, Gefahren und Geschosse für das nächste Rennen aufbauen oder wegräumen. */
+  async setChaos(an: boolean): Promise<void> {
+    this.chaosWeg(); if (!an) return;
+    const n = this.chaosNr, c = await createChaosFx(this.track, this.quality);
+    if (n !== this.chaosNr) { c.dispose(); return; } this.chaos = c; this.scene.add(c.group);
+  }
+  chaosBild(dt: number, uhr: number, welt: Welt | null, nach: number): void { this.chaos?.update(dt, { track: this.track, uhr, welt, nach }, this.fxCars, this.camera, this.env); }
 
   /** Boden samt Fahrbahn, damit Autos beim Abflug nicht in die Bahn einsinken. */
   private ground = (x: number, z: number, y: number): number => untergrund(this.env, x, z, y);
@@ -117,7 +127,7 @@ export class View {
       const m = this.models[i], c = cur[i], p = carPose(this.track, prev[i], c, alpha, this.ground, this.poses[i], this.env.blocked);
       this.fxCars[i] = { car: c, pose: p, color: this.looks[i]?.color ?? '#888888', active: !!m && c.active };
       if (!m) continue;
-      m.root.visible = c.active && (!p.ghost || me === i || Math.floor(this.time * 12) % 2 === 0 || c.ghost > 50);
+      m.root.visible = c.active && (!p.ghost || c.geist > 0 || me === i || Math.floor(this.time * 12) % 2 === 0 || c.ghost > 50);
       m.root.position.copy(p.pos); m.root.quaternion.copy(p.quat);
       const s = prev[i].s + (c.s - prev[i].s) * alpha, d = s - this.lastS[i]; this.lastS[i] = s;
       m.update({ roll: Math.abs(d) < 10 ? d : 0, steer: -c.slip * 0.8 + p.steer * 0.35, brake: c.brake, throttle: c.throttle, speed: p.speed, headlights: this.env.night, cockpit: me === i && this.rig.mode === 'cockpit' && !p.crashed, dt });
@@ -131,7 +141,7 @@ export class View {
     const focus = o.focus ?? this.v.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(this.w), 25);
     this.camera.updateMatrixWorld();
     if (o.blur) this.marks.hide();
-    this.env.update(dt, this.time, this.camera); this.lighting?.update(dt, this.time, focus, this.camera);
+    this.env.update(dt, this.time, this.camera); this.lighting?.update(dt, this.time, focus, this.camera, o.speed === undefined);
     this.fx.update(dt, this.fxCars, this.camera, this.env);
     this.pipeline.render(this.scene, this.camera, { dt, time: this.time, focus: Math.max(0.6, this.camera.position.distanceTo(focus)), toy: this.env.toy, speed: o.speed ?? 0, blur: o.blur ?? 0 });
   }
@@ -179,7 +189,7 @@ export class View {
     }
     const cars = await Promise.all(top.slice(0, 3).map(l => createCar(l.car, l.color, this.quality)));
     if (this.podium !== g) { cars.forEach(c => c.dispose()); return; }
-    cars.forEach((c, i) => { c.setColor(top[i].color); c.root.position.set(0, heights[i], xs[i]); c.root.rotation.y = i === 0 ? 0.35 : i === 1 ? 0.6 : 0.1; g.add(c.root); }); this.podiumCars = cars;
+    cars.forEach((c, i) => { c.setColor(top[i].color); c.setDeko(top[i].deko ?? SERIE); c.root.position.set(0, heights[i], xs[i]); c.root.rotation.y = i === 0 ? 0.35 : i === 1 ? 0.6 : 0.1; g.add(c.root); }); this.podiumCars = cars;
   }
   /** Autos auf dem Podest: Räder leicht eingeschlagen. */
   podiumTick(dt: number): void { this.podiumCars.forEach(c => c.update({ roll: 0, steer: 0.25, brake: 0, throttle: 0, speed: 0, headlights: false, cockpit: false, dt })); }

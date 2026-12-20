@@ -10,6 +10,8 @@ export const RACE = {
   finishWindow: 45 * TICK_RATE,
   /** Pause zwischen letztem Zieleinlauf und Siegerehrung. */
   outro: 3.5 * TICK_RATE,
+  /** Nach dem letzten Menschen fahren Bots höchstens noch so lange. */
+  botsNoch: 6 * TICK_RATE,
   rejoin: 30 * TICK_RATE,
 } as const;
 export const LAP_CHOICES = [3, 5, 10] as const;

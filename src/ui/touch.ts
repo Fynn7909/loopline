@@ -2,13 +2,14 @@ import type { UiActions } from '../contracts.ts';
 import { h, icon } from './dom.ts';
 /**
  * Touch-Bedienung. Jeder Finger wird einzeln verfolgt. Gas und Bremse: Der Finger darf von einem Knopf auf den anderen
- * rutschen. Links: Pfeile schalten sofort beim Auflegen, Wischen geht auf der ganzen Fläche darum herum.
+ * rutschen. Das Item-Feld ist unsichtbar, darüber zeichnet rennen.ts das Fach. Links: Pfeile schalten sofort beim Auflegen, Wischen geht auf der ganzen Fläche darum herum.
  */
 export function bauTouch(act: UiActions, menue: () => void) {
   const gas = h('div', 'pedal gas', h('span', '', 'Gas')), bremse = h('div', 'pedal bremse', h('span', '', 'Bremse')), pedale = h('div', 'pedale', bremse, gas);
   const l = h('div', 'spurpfeil', icon('links')), r = h('div', 'spurpfeil', icon('rechts')), lenk = h('div', 'lenkflaeche', h('div', 'pfeile', l, r));
   const oben = (n: 'kamera' | 'menue', t: string, f: () => void) => { const b = h('button', 'rundknopf', icon(n)); b.type = 'button'; b.setAttribute('aria-label', t); b.addEventListener('click', f); return b; };
-  const el = h('div', 'touchfeld', lenk, pedale, h('div', 'obenrechts', oben('kamera', 'Kamera wechseln', () => act.camera()), oben('menue', 'Menü', menue)));
+  const item = h('div', 'itemfeld'); item.hidden = true; item.addEventListener('pointerdown', e => { e.preventDefault(); act.item(); });
+  const el = h('div', 'touchfeld', lenk, item, pedale, h('div', 'obenrechts', oben('kamera', 'Kamera wechseln', () => act.camera()), oben('menue', 'Menü', menue)));
 
   const finger = new Map<number, 'gas' | 'bremse' | ''>(); let g = -1, b = -1;
   const sende = () => { let a = 0, c = 0; for (const w of finger.values()) { if (w === 'gas') a = 1; if (w === 'bremse') c = 1; } if (a === g && c === b) return; g = a; b = c; act.touch({ throttle: a, brake: c }); gas.classList.toggle('an', a === 1); bremse.classList.toggle('an', c === 1); };
@@ -29,5 +30,5 @@ export function bauTouch(act: UiActions, menue: () => void) {
   const loslassen = () => { finger.clear(); wisch.clear(); sende(); };
   addEventListener('blur', loslassen); document.addEventListener('visibilitychange', loslassen);
   for (const t of ['touchstart', 'touchmove', 'contextmenu'] as const) el.addEventListener(t, e => { if (!(e.target as Element).closest('button')) e.preventDefault(); }, { passive: false });
-  return { el, loslassen };
+  return { el, item, loslassen };
 }

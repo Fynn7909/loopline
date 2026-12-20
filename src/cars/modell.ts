@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CarFrame, CarModel, Quality } from '../contracts.ts';
 import { anzeige, schirm, type Stil } from './anzeige.ts';
-import { glasMaterial, kegelMaterial, kontrastFarbe, lackFarbe, lackMaterial, lampen, merkeBildhoehe, spiegelMaterial, teileMaterial, type Blick, type SpiegelWerte } from './material.ts';
+import { glasMaterial, kegelMaterial, kontrastFarbe, lackFarbe, lackMaterial, lampen, merkeBildhoehe, schmuck, spiegelMaterial, teileMaterial, type Blick, type SpiegelWerte } from './material.ts';
 
 type Stufe = 'hoch' | 'mittel' | 'niedrig';
 /** Steht als `extras` in der GLB: Achsen [x, y, z, Größe, Breite] der rechten Seite, Augpunkt, Lenkradmitte, Anzeigen (Werte für schirm()). */
@@ -41,7 +41,7 @@ const weich = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 
 export async function bauAuto(datei: string, farbe: string, quality: Quality): Promise<CarModel> {
   const stufe: Stufe = quality === 'ultra' ? 'hoch' : quality, { geo, an, schirme, fenster } = await vorlage(datei, stufe), g = gemeinsam(), einfach = stufe === 'niedrig';
-  const root = new THREE.Group(), bau = new THREE.Group(), licht = lampen(), blick: Blick = { innen: { value: 0 }, auge: { value: new THREE.Vector3().fromArray(an.auge) } }, kontrast = geo.lack.attributes._dekor ? new THREE.Color() : undefined, lack = lackMaterial(farbe, einfach, blick, kontrast), teile = teileMaterial(licht, lack.color, kontrast), tafel = anzeige(an.anzeige); root.add(bau); root.name = datei;
+  const root = new THREE.Group(), bau = new THREE.Group(), licht = lampen(), blick: Blick = { innen: { value: 0 }, auge: { value: new THREE.Vector3().fromArray(an.auge) } }, kontrast = geo.lack.attributes._dekor ? new THREE.Color() : undefined, deko = schmuck(), lack = lackMaterial(farbe, einfach, blick, kontrast, deko), teile = teileMaterial(licht, lack.color, kontrast), tafel = anzeige(an.anzeige); root.add(bau); root.name = datei;
   const netz = (name: string, m: THREE.Material, schatten: boolean, wohin: THREE.Object3D = bau) => { const o = new THREE.Mesh(geo[name], m); o.name = name; o.castShadow = schatten; o.receiveShadow = m !== g.glas; wohin.add(o); return o; };
   netz('lack', lack, true).onBeforeRender = merkeBildhoehe; netz('teile', teile, true).onBeforeRender = merkeBildhoehe; netz('innen', g.fest, false);
   const fahrer = netz('fahrer', g.fest, !einfach), glas = netz('glas', g.glas, false); glas.renderOrder = 2;
@@ -50,7 +50,8 @@ export async function bauAuto(datei: string, farbe: string, quality: Quality): P
   const kegel = new THREE.Mesh(g.kegelGeo, g.kegel); kegel.visible = false; kegel.renderOrder = 1; kegel.scale.z = an.kegelBreite ?? 1; root.add(kegel);
 
   // Vier Räder in einem Zeichenaufruf, Sättel ebenso. Reihenfolge: vorn rechts, vorn links, hinten rechts, hinten links.
-  const rad = new THREE.InstancedMesh(geo.rad, g.fest, 4), sattel = new THREE.InstancedMesh(geo.sattel, g.fest, 4); rad.castShadow = true; rad.receiveShadow = sattel.receiveShadow = true; root.add(rad, sattel);
+  const felge = teileMaterial(undefined, lack.color, undefined, deko);
+  const rad = new THREE.InstancedMesh(geo.rad, felge, 4), sattel = new THREE.InstancedMesh(geo.sattel, g.fest, 4); rad.castShadow = true; rad.receiveShadow = sattel.receiveShadow = true; root.add(rad, sattel);
   const winkel = [0, 0]; let lenkung = 0, nick = 0, bremse = 0;
   const stelle = () => {
     an.raeder.forEach(([x, y, z, k, b], a) => {
@@ -63,11 +64,13 @@ export async function bauAuto(datei: string, farbe: string, quality: Quality): P
     });
     rad.instanceMatrix.needsUpdate = sattel.instanceMatrix.needsUpdate = true;
   };
+  const streiche = () => { lackFarbe(lack, farbe, deko.lack.value); if (kontrast) kontrastFarbe(kontrast, farbe); kontrastFarbe(deko.farbe.value, `#${lack.color.getHexString()}`); }; streiche();
   stelle(); rad.computeBoundingSphere(); sattel.computeBoundingSphere();
 
   return {
     root, eye: new THREE.Vector3().fromArray(an.auge),
-    setColor(hex) { lackFarbe(lack, hex); if (kontrast) kontrastFarbe(kontrast, hex); },
+    setColor(hex) { farbe = hex; streiche(); },
+    setDeko(d) { deko.lack.value = d.lack; deko.felge.value = d.felge; deko.aufkleber.value = d.aufkleber; streiche(); },
     update(f: CarFrame) {
       const dt = Math.min(f.dt, 0.1); lenkung += (THREE.MathUtils.clamp(f.steer, -0.6, 0.6) - lenkung) * weich(14, f.dt);
       an.raeder.forEach(([, y], a) => { winkel[a] = (winkel[a] + f.roll / y) % (Math.PI * 2); }); stelle();
@@ -83,7 +86,7 @@ export async function bauAuto(datei: string, farbe: string, quality: Quality): P
         sw.auge.value.fromArray(an.auge); sw.fenster.value = fenster; sw.offen.value = an.offen ? 1 : 0; sw.weg.value = (sw.weg.value + f.roll) % 1800; sw.bogen.value += (THREE.MathUtils.clamp(lenkung * 0.14, -0.03, 0.03) - sw.bogen.value) * weich(4, dt);
       }
     },
-    dispose() { root.removeFromParent(); lack.dispose(); teile.dispose(); rad.dispose(); sattel.dispose(); },
+    dispose() { root.removeFromParent(); lack.dispose(); teile.dispose(); felge.dispose(); rad.dispose(); sattel.dispose(); },
   };
 }
 const UMZ = new THREE.Quaternion(), SP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);

@@ -2,21 +2,27 @@ import * as THREE from 'three';
 import type { Quality } from '../contracts.ts';
 import { stufeVon, type Mats, type Stufe } from './kit.ts';
 
+const bitmaps = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+/** Textur aus public/textures/env/. Der Browser entpackt sie nebenher; ein normales Bild würde beim ersten Zeichnen das Spiel anhalten. */
+export function textur(ort: string, name: string): { t: THREE.Texture<ImageBitmap | null>; da: Promise<void> } {
+  const t = new THREE.Texture<ImageBitmap | null>(null); t.flipY = false;
+  return { t, da: bitmaps.loadAsync(`${import.meta.env.BASE_URL}textures/env/${ort}.webp`).then(b => { t.image = b; t.needsUpdate = true; }, () => console.error('Textur fehlt:', name)) };
+}
+
 /** Texturen und Materialien für Innenräume. Dateien: tools/blender/env/texturen.py. */
 export class Lager {
   readonly s: Stufe; readonly groesse: number; private tex: THREE.Texture[] = []; private mat: THREE.Material[] = []; private laden: Promise<unknown>[] = [];
-  private loader = new THREE.TextureLoader();
   constructor(q: Quality) { this.s = stufeVon(q); this.groesse = [512, 1024, 2048][this.s]; }
   /** Farbtextur (sRGB) oder Datentextur; wiederholt, außer `einmal`. `ordner/name` liegt in einem eigenen Unterordner der Strecke. */
   bild(name: string, farbe: boolean, einmal = false): THREE.Texture {
     const ort = name.includes('/') ? name.replace('/', `/${this.groesse}/`) : `${this.groesse}/${name}`;
-    const t = this.loader.load(`${import.meta.env.BASE_URL}textures/env/${ort}.webp`, undefined, undefined, () => console.error('Textur fehlt:', name));
-    this.laden.push(new Promise<void>(ok => { const i = setInterval(() => { if (t.image && (t.image as HTMLImageElement).complete !== false) { clearInterval(i); ok(); } }, 8); setTimeout(() => { clearInterval(i); ok(); }, 8000); }));
+    const { t, da } = textur(ort, name); this.laden.push(da);
     if (farbe) t.colorSpace = THREE.SRGBColorSpace; if (!einmal) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = [2, 6, 12][this.s]; this.tex.push(t); return t;
   }
   eigene<X extends THREE.Texture>(t: X): X { this.tex.push(t); return t; }
   merke<M extends THREE.Material>(m: M): M { this.mat.push(m); return m; }
-  async bereit(): Promise<void> { await Promise.all(this.laden); }
+  /** Höchstens acht Sekunden, dann lieber mit fehlenden Bildern ins Rennen. */
+  async bereit(): Promise<void> { await Promise.race([Promise.all(this.laden), new Promise(ok => setTimeout(ok, 8000))]); }
   dispose(): void { for (const t of this.tex) t.dispose(); for (const m of this.mat) m.dispose(); }
 }
 
@@ -83,13 +89,13 @@ normal = normalize((viewMatrix * vec4(hnn.x * .45 + su, 1., -hnn.y * .45 * (id2 
   return m;
 }
 
-/** Flor aus übereinanderliegenden Schichten. Attribut `hoch` = Florhöhe je Ecke; Schicht über gl_InstanceID. */
+/** Flor aus übereinanderliegenden Schichten. Attribut `hoch` = Florhöhe je Ecke; Schicht über gl_InstanceID, oberste zuerst: Verdecktes darunter wird dann nicht mehr gerechnet. */
 export function flor(l: Lager, key: string, farbe: THREE.Texture | null, o: { lagen: number; fein: number; neigung?: number; uv: string; farbcode: string; normale?: boolean }): THREE.MeshStandardMaterial {
   const m = l.merke(new THREE.MeshStandardMaterial({ roughness: 1, map: farbe, vertexColors: !farbe })), t = l.bild('flor', false);
   patch(m, 'env-flor-' + key, s => {
     s.uniforms.fl = { value: t };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float hoch; varying float vL; varying vec2 vF; varying float vH;').replace('#include <begin_vertex>', `#include <begin_vertex>
-vL = (float(gl_InstanceID) + 1.) / ${o.lagen.toFixed(1)}; vH = hoch; transformed += normal * hoch * vL; ${o.normale ? 'transformed.y -= hoch * vL * vL * .35;' : ''} vF = (${o.uv}) * ${o.fein.toFixed(3)};`);
+vL = 1. - float(gl_InstanceID) / ${o.lagen.toFixed(1)}; vH = hoch; transformed += normal * hoch * vL; ${o.normale ? 'transformed.y -= hoch * vL * vL * .35;' : ''} vF = (${o.uv}) * ${o.fein.toFixed(3)};`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; varying vec2 vF; varying float vH; uniform sampler2D fl;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 vec2 lean = vec2(sin(vF.x * 1.7 + vF.y * .9), cos(vF.y * 1.3 - vF.x * .7)) * ${(o.neigung ?? 0.035).toFixed(3)} * vL * vL;

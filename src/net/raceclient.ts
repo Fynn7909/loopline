@@ -1,4 +1,5 @@
 import { Bot } from '../../shared/bot.ts';
+import type { Welt } from '../../shared/chaos.ts';
 import { DT, TICK_RATE } from '../../shared/config.ts';
 import { encodeInput, unpackCar, type RaceEvent, type RaceInit, type RaceState, type ServerMsg } from '../../shared/protocol.ts';
 import { carOffset, copyCar, MODE, newCar, Sim, type Car, type CarInput } from '../../shared/sim.ts';
@@ -21,6 +22,8 @@ export class RaceClient {
   readonly prev: Car[]; readonly cur: Car[];
   readonly lapTimes: number[][] = [[], [], [], []];
   readonly finished: ({ place: number; time: number; tick: number } | null)[] = [null, null, null, null];
+  /** Kisten und Dinge auf der Bahn, Stand `weltTick`. Nur im Chaos-Modus. */
+  welt: Welt | null = null; weltTick = 0;
   onEvent: (e: RaceEvent) => void = () => {};
   /** Nach jedem Physikschritt, zum Mitschneiden für die Zeitlupe. */
   onAdvance: (tick: number) => void = () => {};
@@ -37,7 +40,7 @@ export class RaceClient {
 
   constructor(conn: Pick<Connection, 'send' | 'rtt' | 'you'>, race: RaceInit, tick: number, state?: RaceState) {
     this.conn = conn; this.race = race; this.me = conn.you;
-    this.sim = new Sim(getTrack(race.track), 4);
+    this.sim = new Sim(getTrack(race.track), 4, race.autos);
     this.sim.cars.forEach((c, i) => { c.active = race.slots.includes(i); });
     this.sim.canCrash = i => i === this.me && !this.finished[i];
     this.prev = this.sim.cars.map((c, i) => copyCar(c, newCar(i))); this.cur = this.sim.cars.map((c, i) => copyCar(c, newCar(i)));
@@ -66,10 +69,10 @@ export class RaceClient {
 
   private advance(inp: CarInput): void {
     this.tick++;
-    const own = { throttle: inp.throttle, brake: inp.brake, lane: inp.lane };
+    const own = { throttle: inp.throttle, brake: inp.brake, lane: inp.lane, use: !!inp.use };
     this.history.set(this.tick, own); this.history.delete(this.tick - 240);
     if (!this.pending.length) this.pendingFrom = this.tick;
-    this.pending.push(encodeInput(own.throttle, own.brake, own.lane));
+    this.pending.push(encodeInput(own.throttle, own.brake, own.lane, own.use));
     for (let i = 0; i < 4; i++) copyCar(this.cur[i], this.prev[i]);
     this.simulate(this.tick, true);
     const k = Math.exp(-DT * 9);
@@ -90,8 +93,9 @@ export class RaceClient {
       else if (i === this.me) { const h = this.history.get(tick); o.throttle = h?.throttle ?? 0; o.brake = h?.brake ?? 0; o.lane = h?.lane ?? 0; }
       else { o.throttle = sim.cars[i].throttle; o.brake = sim.cars[i].brake; o.lane = 0; }
     }
+    sim.uhr = this.race.modus === 'chaos' ? tick - this.race.green : -1;
     sim.step(inputs, tick <= this.race.green);
-    if (live) for (const e of sim.events) if (e.car === this.me && e.type !== 'bump') this.emit({ ...e, tick });
+    if (live) for (const e of sim.events) if (e.car === this.me && e.type !== 'bump' && e.type !== 'treffer') this.emit({ ...e, tick });
     sim.events.length = 0;
   }
   /** Den eigenen Abflug zeigt der Browser sofort, die Bestätigung des Servers soll ihn nicht doppeln. */
@@ -104,6 +108,7 @@ export class RaceClient {
     if (m.t !== 's') return;
     const now = performance.now();
     this.lastSnap = now; this.lastSnapTick = m.k; this.stats.snaps++;
+    if (m.w) { this.welt = m.w; this.weltTick = m.k; }
     // Uhr nachführen: Eingaben sollen 2 bis 4 Ticks vor Gebrauch beim Server sein.
     const ahead = this.tick - m.k;
     if (!this.synced || ahead < -2 || ahead > 75) {
@@ -128,7 +133,7 @@ export class RaceClient {
       else this.err[b.i] = 0;
       this.present(b.i);
     }
-    for (const e of m.e) if (e.car !== this.me || e.type === 'bump' || e.type === 'lap' || e.type === 'finish' || e.type === 'falsestart' || e.type === 'crash') this.emit(e);
+    for (const e of m.e) if (e.car !== this.me || e.type === 'bump' || e.type === 'lap' || e.type === 'finish' || e.type === 'falsestart' || e.type === 'crash' || e.type === 'item' || e.type === 'kiste' || e.type === 'treffer') this.emit(e);
   }
 
   private flush(): void {

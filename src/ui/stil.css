@@ -31,9 +31,13 @@ input.griff[type=color]::-webkit-color-swatch-wrapper,input.griff[type=color]::-
 .spurpfeil,.pedal,.rundknopf{--k:#fff8e8;--s:#b9ac88;display:grid;place-items:center;border:0;color:var(--tinte);background:linear-gradient(160deg,rgba(255,255,255,.35),transparent 45%) var(--k);box-shadow:0 .42rem 0 var(--s),0 .7rem .9rem rgba(20,14,6,.4);opacity:.9;font-family:Bowlby,sans-serif;transition:transform .07s,box-shadow .07s}
 .spurpfeil{width:clamp(4rem,19vh,6rem);aspect-ratio:1;border-radius:1.2rem}.spurpfeil .ic{width:52%;height:52%;pointer-events:none}
 .ic{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.ic .voll{fill:currentColor;stroke:none}
+/* Item-Knopf über den Spurpfeilen: linker Daumen, das Gas bleibt gedrückt */
+.itemfeld{--p:clamp(4rem,19vh,6rem);position:absolute;left:calc(var(--l) + .8rem);bottom:calc(var(--u) + 1.9rem + var(--p));width:clamp(5.8rem,26vh,9rem);aspect-ratio:1}
 .pedale{position:absolute;right:calc(var(--r) + .1rem);bottom:calc(var(--u) + .3rem);display:flex;align-items:flex-end;gap:.9rem}
 .pedal{border-radius:1.3rem;color:#fff}.gas{--k:#e2401b;--s:#8f2410;width:clamp(5.8rem,28vh,9rem);height:clamp(7rem,34vh,11rem);font-size:1.5rem}.bremse{--k:#0f6fb5;--s:#0a4571;width:clamp(4.8rem,20vh,6.6rem);height:clamp(4.8rem,22vh,7rem);font-size:.95rem}
 .spurpfeil.an,.pedal.an,.rundknopf:active{transform:translateY(.34rem);box-shadow:0 .08rem 0 var(--s),0 .15rem .3rem rgba(20,14,6,.4);opacity:1}
 .obenrechts{position:absolute;right:var(--r);top:var(--o);display:flex;gap:.6rem}.rundknopf{width:max(46px,3rem);height:max(46px,3rem);border-radius:.9rem;padding:0;cursor:pointer}
-@media(orientation:portrait){.lenkflaeche{width:48%;height:32%}.pedale{gap:.5rem}.pfeile{gap:.5rem}.spurpfeil{width:4.2rem}.gas{width:5.8rem;height:7.6rem;font-size:1.2rem}.bremse{width:4.4rem;height:5rem;font-size:.8rem}}
+/* Zurück oben links, über allen Menüs */
+.zurueck{position:absolute;z-index:1;left:var(--l);top:var(--o);width:auto;display:flex;align-items:center;gap:.4rem;padding:0 1.1rem 0 .7rem;font-size:1rem;pointer-events:auto}.zurueck:focus-visible{outline:4px dashed #fff;outline-offset:3px}
+@media(orientation:portrait){.itemfeld{--p:4.2rem;width:7rem}.lenkflaeche{width:48%;height:32%}.pedale{gap:.5rem}.pfeile{gap:.5rem}.spurpfeil{width:4.2rem}.gas{width:5.8rem;height:7.6rem;font-size:1.2rem}.bremse{width:4.4rem;height:5rem;font-size:.8rem}}
 @media(prefers-reduced-motion:reduce){.zettel,.zettel.an{transition:none}}

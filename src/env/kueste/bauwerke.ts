@@ -23,20 +23,20 @@ export function traeger(b: Bau, name: string, a: THREE.Vector3, c: THREE.Vector3
 
 // ---------------------------------------------------------------- Brücke
 export function bruecke(b: Bau, track: Track, g: Gelaende): void {
-  const von = 1206, bis = 1434, x = TUNNEL.x, dk = (s: number, l: number, h: number) => punkt(schnitt(track, s), l, h);
+  const von = 1224, bis = 1452, x = TUNNEL.x, dk = (s: number, l: number, h: number) => punkt(schnitt(track, s), l, h);
   // Überbau: Kragplatte auf Stahlkasten, außen Gesims und Gehweg
   const ueber = (a: number, e: number, tief: number) => {
     const n = Math.ceil((e - a) / [12, 8, 5][b.s]), r = Array.from({ length: n + 1 }, (_, k) => { const c = schnitt(track, a + (e - a) * k / n), P = (l: number, h: number) => punkt(c, l, h); return [P(7.28, -0.06), P(9.7, -0.1), P(9.7, -0.85), P(9.2, -0.95), P(5.2, -1.45), P(4.1, -tief), P(-4.1, -tief), P(-5.2, -1.45), P(-9.2, -0.95), P(-9.7, -0.85), P(-9.7, -0.1), P(-7.28, -0.06)]; });
     b.add('Überbau', 'wand', zug(r.map(q => q.slice().reverse())), E4, 0xc9c2b4, { fest: false, ao: false });
   };
-  ueber(von, bis, 3.3); ueber(1589, 1607, 2.6);
+  const luke = track.zones.find(z => z.kind === 'jump')!; ueber(von, luke.gapStart, 3.3); ueber(luke.gapEnd, bis, 3.3); ueber(1607, 1625, 2.6);
   // Geländer
-  for (const [a, e] of [[von, bis - 4], [1594, 1607]]) for (const l of [-9.5, 9.5]) {
+  for (const [a, e] of [[von, luke.gapStart], [luke.gapEnd, bis - 4], [1612, 1625]]) for (const l of [-9.5, 9.5]) {
     const n = Math.round((e - a) / [8, 4, 2.4][b.s]); for (const h of b.s ? [0.35, 0.7, 1.12] : [1.1]) for (let k = 0; k < Math.ceil((e - a) / 12); k++) rohr(b, 'Geländer', dk(a + (e - a) * k / Math.ceil((e - a) / 12), l, h), dk(a + (e - a) * (k + 1) / Math.ceil((e - a) / 12), l, h), h > 1 ? 0.06 : 0.035, STAHL, { mat: 'metall', seg: 5 });
     for (let k = 0; k <= n; k++) { const s = a + (e - a) * k / n; rohr(b, 'Geländer', dk(s, l, -0.1), dk(s, l, 1.12), 0.045, STAHL, { mat: 'metall', seg: 4, schatten: false }); }
   }
   // Bogen über der Startgeraden: zwei Stahlbögen mit Hängern, oben ausgesteift
-  const z0 = 66, z1 = -24, s0 = 1336.2, hoch = 21, B = 10.5, sZ = (z: number) => s0 + (z0 - z), bogen = (t: number) => -1.2 + 4 * hoch * t * (1 - t), N = [12, 20, 34][b.s];
+  const z0 = 66, z1 = -24, s0 = 1354.2, hoch = 21, B = 10.5, sZ = (z: number) => s0 + (z0 - z), bogen = (t: number) => -1.2 + 4 * hoch * t * (1 - t), N = [12, 20, 34][b.s];
   for (const l of [-B, B]) {
     const r = Array.from({ length: N + 1 }, (_, k) => { const t = k / N, z = z0 + (z1 - z0) * t, y = 30 + bogen(t), ab = 4 * hoch * (1 - 2 * t) / (z1 - z0), q = 1 / Math.hypot(1, ab), h = 1.15 - 0.35 * Math.sin(Math.PI * t), w = 0.55; return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, v]) => V(x + l + u, y + v * q, z - v * q * ab)); });
     b.add('Brückenbogen', 'lack', zug(r, true, true), E4, WEISS, { ao: false, fest: false });
@@ -59,7 +59,7 @@ export function bruecke(b: Bau, track: Track, g: Gelaende): void {
 /** Innenseite: gerade Wände, gewölbte Decke; überall außerhalb von 9 × 11. */
 const ROEHRE: [number, number][] = [[7.28, -0.06], [9.15, -0.04], [9.75, -0.04], [9.78, 1.1], [9.8, 3.3], [9.8, 10.4], [9.45, 11.45], [8.1, 12.15], [5.2, 12.75], [0, 13]];
 export function tunnel(b: Bau, track: Track, g: Gelaende): THREE.Matrix4[] {
-  const T = TUNNEL, n = [10, 18, 26][b.s], sz = (z: number) => { let s = 1100; for (let k = 0; k < 4; k++) s += (track.frame(s, F()).pz - z); return s; }, y = (z: number) => g.tunnelHoehe(z), ende = [T.z0 - 1.2, T.z1 + 1.2];
+  const T = TUNNEL, n = [10, 18, 26][b.s], sz = (z: number) => { let s = 1118; for (let k = 0; k < 4; k++) s += (track.frame(s, F()).pz - z); return s; }, y = (z: number) => g.tunnelHoehe(z), ende = [T.z0 - 1.2, T.z1 + 1.2];
   const P = (z: number, l: number, h: number) => V(T.x + l, y(Math.min(T.z1, Math.max(T.z0, z))) + h, z), reihe = (a: number, e: number) => Array.from({ length: n + 1 }, (_, k) => ende[0] + (ende[1] - ende[0]) * k / n).map(z => [...ROEHRE.slice(a, e)].map(([l, h]) => P(z, l, h)));
   // Sockel hell gestrichen, dunkler Streifen, Beton darüber
   for (const [a, e, f] of [[0, 3, 0x77736b], [2, 4, 0x8f3021], [3, 5, 0xd8d2c4], [4, 10, 0x9c958a]] as const) { const r = reihe(a, e), l = r.map(q => q.map(p => V(2 * T.x - p.x, p.y, p.z))); b.add('Tunnelwand', 'wand', zug(r.map(q => q.slice().reverse()), e - a < 4), E4, f, { fest: false, ao: false, schatten: false }); b.add('Tunnelwand', 'wand', zug(l, e - a < 4), E4, f, { fest: false, ao: false, schatten: false }); }
@@ -84,16 +84,22 @@ export function tunnel(b: Bau, track: Track, g: Gelaende): THREE.Matrix4[] {
 const F = () => ({ px: 0, py: 0, pz: 0, tx: 1, ty: 0, tz: 0, ux: 0, uy: 1, uz: 0, rx: 0, ry: 0, rz: 1, kr: 0, ku: 0 });
 
 // ---------------------------------------------------------------- Looping
-/** Fachwerkring außen um die Fahrbahn, zwei Pylone, Querträger mit Schriftzug, Seile. */
-export function looping(b: Bau, track: Track, g: Gelaende): void {
-  const z = track.zones[0], a0 = z.start - 10, a1 = z.end + 10, N = [22, 36, 48][b.s], name = 'Loopingträger', q: Schnitt[] = Array.from({ length: N + 1 }, (_, k) => schnitt(track, a0 + (a1 - a0) * k / N));
-  const tief = (k: number) => { const u = q[k].u.y; return 3.7 + 0.5 * (1 - u); }, I = (k: number, l: number) => punkt(q[k], l * 5.6, -0.85), A = (k: number, l: number) => punkt(q[k], l * 3.1, -tief(k));
+/** Fachwerk außen um eine Looping-Zone. Mit Gelände bekommt es dort Stützen, wo die Fahrbahn senkrecht steht (Korkenzieher). */
+function ring(b: Bau, track: Track, z: { start: number; end: number }, h0: number, g?: Gelaende) {
+  const rand = g ? 0 : 10, a0 = z.start - rand, a1 = z.end + rand, N = [22, 36, 48][b.s], name = 'Loopingträger', q: Schnitt[] = Array.from({ length: N + 1 }, (_, k) => schnitt(track, a0 + (a1 - a0) * k / N));
+  const tief = (k: number) => h0 + 0.5 * (1 - q[k].u.y), I = (k: number, l: number) => punkt(q[k], l * 5.6, -0.85), A = (k: number, l: number) => punkt(q[k], l * 3.1, -tief(k));
   const rund = (w: (k: number) => THREE.Vector3, r: number, f: number) => { const c = new THREE.CatmullRomCurve3(q.map((_, k) => w(k))); b.add(name, 'lack', new THREE.TubeGeometry(c, N * [1, 2, 3][b.s], r, [5, 8, 10][b.s], false), E4, f, { ao: false, fest: false }); };
   for (const l of [-1, 1]) { rund(k => I(k, l), 0.3, ROT); rund(k => A(k, l), 0.42, ROT); }
   q.forEach((_, k) => {
     traeger(b, name, punkt(q[k], -7.5, -0.72), punkt(q[k], 7.5, -0.72), 0.32, 0.5, WEISS, 'lack', q[k].u); rohr(b, name, A(k, -1), A(k, 1), 0.2, WEISS); for (const l of [-1, 1]) rohr(b, name, I(k, l), A(k, l), 0.2, WEISS);
     if (k < N) { const u = k % 2 ? 1 : -1; for (const l of [-1, 1]) rohr(b, name, u > 0 ? I(k, l) : A(k, l), u > 0 ? A(k + 1, l) : I(k + 1, l), 0.16, WEISS); if (b.s) rohr(b, name, A(k, u), A(k + 1, -u), 0.13, WEISS); }
   });
+  if (g) for (const k of [0.25, 0.35, 0.65, 0.75].map(t => Math.round(t * N))) for (const l of [-1, 1]) { const o = A(k, l), y = g.hoehe(o.x, o.z) - 0.6, fz = -Math.sign(q[k].u.z) * 12.5; rohr(b, 'Korkenstütze', V(o.x, y, fz), o, 0.45, WEISS); b.at('Korkenstütze', o.x, y, fz).box('wand', 2.4, 1.6, 2.4, 0.15, 0, 0.6, 0, BETON, { ao: false }); }
+  return { q, A, N };
+}
+/** Fachwerkring außen um die Fahrbahn, zwei Pylone, Querträger mit Schriftzug, Seile. */
+export function looping(b: Bau, track: Track, g: Gelaende): void {
+  const [kork, z] = track.zones.filter(q => q.kind === 'loop'); ring(b, track, kork, 2, g); const { q, A, N } = ring(b, track, z, 3.7);
   // Scheitel und Mitte
   let top = 0; q.forEach((c, k) => { if (c.p.y > q[top].p.y) top = k; }); const mitte = V(84.7, 0, -47), TY = q[top].p.y + 9.5, pyl: THREE.Vector3[] = [];
   for (const sei of [-1, 1]) {

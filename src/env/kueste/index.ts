@@ -47,9 +47,10 @@ export async function kuestenring(track: Track, quality: Quality): Promise<Envir
     if (z > TUNNEL.z0 - 0.5 && z < TUNNEL.z1 + 0.5 && Math.abs(x - TUNNEL.x) < 14 && y < g.tunnelHoehe(z) + 15) return Math.abs(x - TUNNEL.x) > 9.2 || y > g.tunnelHoehe(z) + 12.4;
     return fest(x, y, z);
   };
+  const look = bahnLook(v, track, tb, floorAt); // vor dem Warten, damit auch die Bilder der Bahn da sind
   await v.bereit();
   return {
-    group, look: bahnLook(v, track, tb, floorAt), floorAt, blocked, podium: { pos: new THREE.Vector3(PLAETZE.podium.x, 12, PLAETZE.podium.z), yaw: Math.atan2(-SONNE[2], -SONNE[0]) + 0.2 }, night: false, toy: false,
+    group, look, floorAt, blocked, podium: { pos: new THREE.Vector3(PLAETZE.podium.x, 12, PLAETZE.podium.z), yaw: Math.atan2(-SONNE[2], -SONNE[0]) + 0.2 }, night: false, toy: false,
     update(_dt, zeit, camera) {
       see.material.uniforms.uZeit.value = kuppel.material.uniforms.uZeit.value = zeit;
       const p = camera.position, drin = g.imTunnel(p.x, p.z) && p.y < g.tunnelHoehe(p.z) + 13; schein.intensity = drin ? 80 : 0; le.zeit.value = zeit; le.schaukeln(zeit); for (const n of le.nah) n.o.visible = (n.x - p.x) ** 2 + (n.z - p.z) ** 2 < n.r * n.r && p.y < 130;

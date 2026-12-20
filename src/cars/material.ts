@@ -68,11 +68,28 @@ const AO = /* glsl */`
 
 /** Sitzt jemand in diesem Auto (innen = 1) und wo ist sein Auge. */
 export interface Blick { innen: { value: number }; auge: { value: THREE.Vector3 } }
-function einbauen(m: THREE.MeshStandardMaterial, art: 'lack' | 'teile' | 'glas', l?: Lampen, flocken = false, lackfarbe = new THREE.Color(0), blick?: Blick, kontrast = new THREE.Color(1, 1, 1), dekor = false): void {
-  m.defines = { ...m.defines, ...(art === 'teile' ? { TEILE: 1 } : art === 'glas' ? { GLAS: 1 } : {}), ...(flocken ? { FLOCKEN: 1 } : {}), ...(dekor ? { DEKOR: 1 } : {}) };
+/** Freigeschaltete Optik eines Autos. Nummern wie in TEILE (shared/freischalten.ts). */
+export interface Schmuck { lack: { value: number }; felge: { value: number }; aufkleber: { value: number }; farbe: { value: THREE.Color } }
+export const schmuck = (): Schmuck => ({ lack: { value: 0 }, felge: { value: 0 }, aufkleber: { value: 0 }, farbe: { value: new THREE.Color() } });
+/** Aufkleber liegen von oben und von der Seite auf; `p` in Metern, x nach vorn. Liefert, wie stark die Kontrastfarbe deckt. */
+const AUFKLEBER = /* glsl */`
+uniform float uPerle; uniform float uAufkleber; uniform vec3 uKleber;
+float kKante(float d) { return clamp(0.5 - d / (fwidth(d) + 1e-4), 0.0, 1.0); }
+float kStern(vec2 p, float r) { float w = atan(p.x, p.y), s = 1.2566371; w = abs(mod(w + s * 0.5, s) - s * 0.5); return length(p) * (cos(w) + sin(w) * 0.95) - r; }
+float kleber(vec3 o, vec3 n) {
+  bool oben = abs(n.y) > 0.62; vec2 p = oben ? vec2(o.x, abs(o.z)) : vec2(o.x, o.y);
+  if (uAufkleber < 1.5) return oben ? max(kKante(abs(p.y - 0.2) - 0.1), kKante(abs(p.y - 0.36) - 0.02)) : 0.0;
+  if (uAufkleber < 2.5) { vec2 q = p * 5.0; float a = fract(q.x) - 0.5, b = fract(q.y) - 0.5, d = min(0.5 - abs(a), 0.5 - abs(b)), v = step(0.5, fract((floor(q.x) + floor(q.y)) * 0.5)), w = clamp(d / (fwidth(q.x) + fwidth(q.y) + 1e-4) + 0.5, 0.5, 1.0); v = mix(1.0 - v, v, w); return v * (oben ? kKante(p.y - 0.4) * kKante(abs(abs(p.x) - 1.3) - 0.8) : kKante(p.x + 0.9)); }
+  if (uAufkleber < 3.5) { float l = oben ? p.y : (p.y - 0.62) * 1.5, z = 0.5 * abs(fract(l * 2.6 + 0.25) - 0.5) * 2.0, y = 0.28 * abs(fract(l * 5.7) - 0.5) * 2.0; return kKante(1.35 - z * 1.7 - y - p.x); }
+  if (uAufkleber < 4.5) { vec2 q = oben ? vec2(p.x, p.y - 0.45) : vec2(p.x, p.y - 0.62); float m = abs(fract(q.x * 1.1) - 0.5) * 2.0; return kKante(abs(q.y - (m - 0.5) * 0.34) - 0.05) * kKante(abs(q.x) - 1.75); }
+  vec2 q = p * 2.4, i = floor(q); float z = fract(sin(dot(i, vec2(12.99, 78.23))) * 43758.5); return step(0.35, z) * kKante(kStern(fract(q) - 0.5, 0.16 + 0.16 * z) / 2.4);
+}`;
+function einbauen(m: THREE.MeshStandardMaterial, art: 'lack' | 'teile' | 'glas', l?: Lampen, flocken = false, lackfarbe = new THREE.Color(0), blick?: Blick, kontrast = new THREE.Color(1, 1, 1), dekor = false, deko?: Schmuck): void {
+  m.defines = { ...m.defines, ...(art === 'teile' ? { TEILE: 1 } : art === 'glas' ? { GLAS: 1 } : {}), ...(flocken ? { FLOCKEN: 1 } : {}), ...(dekor ? { DEKOR: 1 } : {}), ...(deko && art === 'teile' ? { FELGE: 1 } : {}) };
   const aus = l ?? { kopf: { value: 0 }, heck: { value: 0 }, tag: { value: 0 } };
   m.onBeforeCompile = s => {
     s.uniforms.uKopf = aus.kopf; s.uniforms.uHeck = aus.heck; s.uniforms.uTag = aus.tag; s.uniforms.uBild = bild; if (blick) { s.uniforms.uInnen = blick.innen; s.uniforms.uAuge = blick.auge; } s.uniforms.uLack = { value: lackfarbe }; s.uniforms.uKontrast = { value: kontrast };
+    if (deko) { s.uniforms.uPerle = deko.lack; s.uniforms.uAufkleber = deko.aufkleber; s.uniforms.uKleber = deko.farbe; s.uniforms.uFelge = deko.felge; }
     s.vertexShader = s.vertexShader.replace('void main() {', VERT_PARS);
     if (art === 'lack') s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', /* glsl */`#include <beginnormal_vertex>
       { vec3 flach = normalize(color.rgb * 2.0 - 1.0); float kante = clamp((1.0 - dot(objectNormal, flach)) * 8.0, 0.0, 1.0); objectNormal = normalize(mix(objectNormal, flach, vFern)); vFarbe.a = mix(vFarbe.a * (1.0 - 0.75 * clamp(1.2 - 1.6 * dot(normal, flach), 0.0, 1.0)), max(vFarbe.a, 0.85), vFern * kante);
@@ -91,6 +108,9 @@ function einbauen(m: THREE.MeshStandardMaterial, art: 'lack' | 'teile' | 'glas',
       #endif`);
     // Bemalung liegt unter dem Klarlack und ist nicht metallisch.
     if (dekor) f = f.replace('#include <color_fragment>', /* glsl */`float bemalt = step(0.25, vDekor.a); diffuseColor.rgb = mix(diffuseColor.rgb, vDekor.a > 0.75 ? vDekor.rgb : uKontrast, bemalt);`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(metalness, 0.05, bemalt);');
+    if (art === 'lack' && deko) f = f.replace('void main() {', `${AUFKLEBER}\nvoid main() {`).replace(dekor ? 'float metalnessFactor = mix(metalness, 0.05, bemalt);' : '#include <metalnessmap_fragment>', `${dekor ? 'float metalnessFactor = mix(metalness, 0.05, bemalt);' : '#include <metalnessmap_fragment>'}
+      if (uAufkleber > 0.5) { float k = kleber(vOrt, normalize(vNorm)); ${dekor ? 'k *= 1.0 - bemalt;' : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uKleber, k); metalnessFactor = mix(metalnessFactor, 0.05, k); }
+      if (uPerle > 2.5 && uPerle < 3.5) { float k = 1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.gbr * 0.8 + vec3(0.06, 0.03, 0.16), smoothstep(0.12, 0.75, k)); }`);
     if (art === 'glas') f = f.replace('#include <color_fragment>', 'diffuseColor = vec4(vFarbe.rgb, vFarbe.a);')
       // Tönung dunkelt ab, die Spiegelung liegt in voller Stärke darüber (vormultipliziert).
       .replace('#include <opaque_fragment>', /* glsl */`float da = diffuseColor.a; float sp = saturate(max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)));
@@ -109,27 +129,37 @@ function einbauen(m: THREE.MeshStandardMaterial, art: 'lack' | 'teile' | 'glas',
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMr.x + rauPlus, 0.03, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMr.y;')
       .replace('#include <emissivemap_fragment>', /* glsl */`
-      { float an = art == 1.0 ? uKopf : art == 2.0 ? uHeck : art == 3.0 ? 12.0 : art == 4.0 ? max(uHeck - 1.5, 0.0) : art == 5.0 ? uTag : 0.0; totalEmissiveRadiance += vFarbe.rgb * an * vMr.w; if (art > 0.5 && art < 5.5) diffuseColor.rgb *= 0.5; }`);
+      { float an = art == 1.0 ? uKopf : art == 2.0 ? uHeck : art == 3.0 ? 12.0 : art == 4.0 ? max(uHeck - 1.5, 0.0) : art == 5.0 ? uTag : 0.0; totalEmissiveRadiance += vFarbe.rgb * an * vMr.w; if (art > 0.5 && art < 5.5) diffuseColor.rgb *= 0.5; }
+      #ifdef FELGE
+      if (uFelge > 3.5 && vMr.x < 0.29 && length(vOrt.xy) > 0.2) totalEmissiveRadiance += (uLack + 0.04) * 2.6;
+      #endif`);
+    if (deko && art === 'teile') f = f.replace('void main() {', 'uniform float uFelge;\nvoid main() {').replace('float metalnessFactor = vMr.y;', /* glsl */`float metalnessFactor = vMr.y;
+      if (uFelge > 0.5 && vMr.x < 0.29 && art != 8.0) { diffuseColor.rgb = uFelge < 1.5 ? vec3(0.012) : uFelge < 2.5 ? uLack : uFelge < 3.5 ? vec3(0.78, 0.30, 0.13) : vec3(0.03); metalnessFactor = uFelge < 2.5 ? 0.35 : 0.95; }`);
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `auto-${art}-${flocken}-${dekor}`;
+  m.customProgramCacheKey = () => `auto-${art}-${flocken}-${dekor}-${!!deko}`;
 }
 
 /** Lack gehört dem einzelnen Auto. */
-export function lackMaterial(farbe: string, einfach: boolean, blick: Blick, kontrast?: THREE.Color): THREE.MeshStandardMaterial {
+export function lackMaterial(farbe: string, einfach: boolean, blick: Blick, kontrast?: THREE.Color, deko?: Schmuck): THREE.MeshStandardMaterial {
   const m = einfach ? new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0.15 })
     : new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.025 });
-  einbauen(m, 'lack', undefined, !einfach, undefined, blick, kontrast, !!kontrast); lackFarbe(m, farbe); if (kontrast) kontrastFarbe(kontrast, farbe); return m;
+  einbauen(m, 'lack', undefined, !einfach, undefined, blick, kontrast, !!kontrast, deko); lackFarbe(m, farbe); if (kontrast) kontrastFarbe(kontrast, farbe); return m;
 }
 /** Helle Lacke sind deckend (kein Metall), kräftige und dunkle leicht metallisch. */
-export function lackFarbe(m: THREE.MeshStandardMaterial, farbe: string): void {
+export function lackFarbe(m: THREE.MeshStandardMaterial, farbe: string, art = 0): void {
   m.color.set(farbe); const h = { h: 0, s: 0, l: 0 }; m.color.getHSL(h, THREE.SRGBColorSpace);
-  if (m instanceof THREE.MeshPhysicalMaterial) { const weiss = h.s < 0.25 && h.l > 0.75 || h.l > 0.9; m.metalness = weiss ? 0.05 : 0.38; m.roughness = weiss ? 0.5 : 0.40; }
+  if (m instanceof THREE.MeshPhysicalMaterial) { const weiss = h.s < 0.25 && h.l > 0.75 || h.l > 0.9; m.metalness = weiss ? 0.05 : 0.38; m.roughness = weiss ? 0.5 : 0.40; m.clearcoat = 1; }
+  else { m.metalness = 0.15; m.roughness = 0.22; }
+  // Reihenfolge wie TEILE.lack: 1 matt, 2 metallic, 3 perle (rechnet der Shader), 4 chrom, 5 gold
+  if (art === 1) { m.metalness = 0; m.roughness = 0.72; } else if (art === 2) { m.metalness = 0.75; m.roughness = 0.3; } else if (art === 4) { m.color.lerp(WEISS, 0.35); m.metalness = 1; m.roughness = 0.06; } else if (art === 5) { m.color.setRGB(0.95, 0.56, 0.13); m.metalness = 1; m.roughness = 0.2; }
+  if (art === 1 && m instanceof THREE.MeshPhysicalMaterial) m.clearcoat = 0.02; // nicht 0, sonst übersetzt WebGL den Shader neu
 }
+const WEISS = new THREE.Color(0.92, 0.94, 0.97);
 /** Streifen: Weiß, auf hellem Lack Anthrazit. */
 export function kontrastFarbe(k: THREE.Color, farbe: string): void { k.set(farbe); const hell = 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b; k.set(hell > 0.42 ? 0x15171a : 0xeceae4); }
 /** `lackfarbe` ist dasselbe Farbobjekt wie im Lack, damit auslaufende Fugen jede Umfärbung mitmachen. */
-export function teileMaterial(l?: Lampen, lackfarbe?: THREE.Color, kontrast?: THREE.Color): THREE.MeshStandardMaterial { const m = new THREE.MeshStandardMaterial(); einbauen(m, 'teile', l, false, lackfarbe, undefined, kontrast); return m; }
+export function teileMaterial(l?: Lampen, lackfarbe?: THREE.Color, kontrast?: THREE.Color, deko?: Schmuck): THREE.MeshStandardMaterial { const m = new THREE.MeshStandardMaterial(); einbauen(m, 'teile', l, false, lackfarbe, undefined, kontrast, false, deko); return m; }
 export function glasMaterial(): THREE.MeshStandardMaterial { const m = new THREE.MeshStandardMaterial({ roughness: 0.02, metalness: 0, transparent: true, premultipliedAlpha: true, depthWrite: false }); einbauen(m, 'glas'); return m; }
 
 /** Lichtkegel auf der Fahrbahn: zwei weiche Flecken, additiv. */

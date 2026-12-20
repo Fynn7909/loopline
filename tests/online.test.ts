@@ -84,8 +84,8 @@ test('vier Spieler: Rennen, Abbruch und Rückkehr, gleiches Ergebnis, Revanche, 
 
 test('kaputte und freche Nachrichten bringen den Server nicht um', async () => {
   const a = new Client('X'); await a.open({ t: 'join', code: 'ZZZZ', ...me('X') }); await until(() => a.errors.length); assert.deepEqual(a.errors, ['notfound']);
-  for (const bad of ['{', 'null', '[]', '{"t":"create"}', '{"t":"create","v":1,"name":"   "}', '{"t":"i","k":"x"}', '{"t":"join","code":{"a":1}}', '"x"']) a.ws.send(bad);
-  await wait(200); a.ws.send(JSON.stringify({ t: 'create', v: 1, name: 'Zoë\u202e\u0000 '.repeat(9), car: '__proto__', color: 'red;' }));
+  for (const bad of ['{', 'null', '[]', '{"t":"create"}', '{"t":"create","v":2,"name":"   "}', '{"t":"i","k":"x"}', '{"t":"join","code":{"a":1}}', '"x"']) a.ws.send(bad);
+  await wait(200); a.ws.send(JSON.stringify({ t: 'create', v: PROTOCOL, name: 'Zoë\u202e\u0000 '.repeat(9), car: '__proto__', color: 'red;' }));
   await until(() => a.room, 3000); const p = a.room!.players[0]; assert.ok([...p.name].length <= 14 && !/[\u202e\u0000]/.test(p.name)); assert.equal(p.car, 'sport'); assert.equal(p.color, '#c8372d');
   a.ws.send(JSON.stringify({ t: 'host', track: '__proto__', laps: 1e9 })); a.ws.send(JSON.stringify({ t: 'start' })); await wait(200); assert.equal(a.room!.phase, 'lobby'); a.stop();
 });

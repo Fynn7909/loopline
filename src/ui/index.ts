@@ -3,7 +3,7 @@ import type { Screen, Ui, UiActions, UiSound } from '../contracts.ts';
 import type { View } from '../render/view.ts';
 import type { Saved } from '../store.ts';
 import { Buehne, type Szene } from './buehne.ts';
-import { h, sichtbar } from './dom.ts';
+import { h, icon, setze, sichtbar } from './dom.ts';
 import { Ebenen } from './fokus.ts';
 import { FLACH, laden } from './kit.ts';
 import { bauRennen } from './rennen.ts';
@@ -27,21 +27,24 @@ export async function createUi(root: HTMLElement, act: UiActions, saved: Saved, 
   const html = document.documentElement, ebenen = new Ebenen(), teile = new Teile((s: UiSound) => act.sound(s)), b = new Buehne(view);
   let screen: Screen | null = null, raum: RoomInfo | null = null, netzstand: 'online' | 'reconnecting' | 'lost' = 'online', toastUhr = 0, gedreht = false, drehUhr = 0;
   await laden();
-  const offen = { mitspielen: () => ebenen.oeffne(mitspielen.el, () => {}, mitspielen.erstes()), garage: () => ebenen.oeffne(garage.el, () => {}, garage.erstes()), einstellungen: () => { einstellungen.vorbereiten(); ebenen.oeffne(einstellungen.el, () => {}, einstellungen.erstes()); } };
+  const offen = { mitspielen: () => ebenen.oeffne(mitspielen.el, () => {}, mitspielen.erstes()), garage: () => { garage.vorbereiten(); ebenen.oeffne(garage.el, () => {}, garage.erstes()); }, einstellungen: () => { einstellungen.vorbereiten(); ebenen.oeffne(einstellungen.el, () => {}, einstellungen.erstes()); } };
   const z: Zeug = {
-    b, act, teile, profil: { name: saved.name, car: saved.car, color: saved.color },
+    b, act, teile, profil: { name: saved.name, car: saved.car, color: saved.color, deko: saved.deko },
     aendere(p) { Object.assign(z.profil, p); act.profile(p); zeigeProfil(); },
     oeffne: was => offen[was](), zu: () => { ebenen.schliesse(); }, hinweis: (t, schlecht) => zeigeToast(t, 4600, schlecht),
   };
   const [start, garage, lobby, einstellungen] = await Promise.all([bauStart(z), bauGarage(z), bauLobby(z), bauEinstellungen(z, saved.settings)]);
-  const mitspielen = bauMitspielen(z), podium = bauPodium(z), rennen = bauRennen(z, () => { ebenen.schliesse(); }, () => z.oeffne('einstellungen')), touch = bauTouch(act, () => ui.toggleMenu());
+  const touch = bauTouch(act, () => ui.toggleMenu()), mitspielen = bauMitspielen(z), podium = bauPodium(z), rennen = bauRennen(z, () => { ebenen.schliesse(); }, () => z.oeffne('einstellungen'), touch.item);
   const szenen: Szene[] = [start, mitspielen, lobby, garage, einstellungen, podium]; for (const s of szenen) b.dazu(s); rennen.qualitaet(view.quality);
 
   // ---------- über allem ----------
   const toast = h('div', 'zettel toast'); toast.setAttribute('role', 'alert'); const trennung = h('div', 'zettel trennung', 'Verbinde neu …'); trennung.setAttribute('role', 'status');
   const hochkant = h('button', 'zettel hochkant', 'Dreh dein Handy quer, dann siehst du mehr.'); hochkant.type = 'button'; hochkant.addEventListener('click', () => hochkant.classList.remove('an'));
+  // Oben links in jedem Untermenü: schließt die oberste Ebene, ohne offene Ebene geht es ins Hauptmenü.
+  const zurueckText = h('span'), zurueck = h('button', 'rundknopf zurueck', icon('links'), zurueckText); zurueck.type = 'button'; zurueck.hidden = true;
+  zurueck.addEventListener('click', () => { act.sound('back'); if (!ebenen.schliesse()) act.leave(); });
   const intro = h('section', 'ansicht'); intro.setAttribute('aria-label', 'Streckenvorstellung');
-  root.append(start.el, lobby.el, intro, rennen.el, podium.el, touch.el, rennen.pauseEl, mitspielen.el, garage.el, einstellungen.el, hochkant, trennung, toast); for (const e of root.querySelectorAll<HTMLElement>('.ansicht')) sichtbar(e, false); touch.el.inert = true;
+  root.append(zurueck, start.el, lobby.el, intro, rennen.el, podium.el, touch.el, rennen.pauseEl, mitspielen.el, garage.el, einstellungen.el, hochkant, trennung, toast); for (const e of root.querySelectorAll<HTMLElement>('.ansicht')) sichtbar(e, false); touch.el.inert = true;
   const zeigeProfil = () => { start.profil(); mitspielen.profil(); garage.profil(); };
   const zeigeToast = (t: string, ms = 3400, schlecht = false) => { toast.textContent = t; toast.classList.toggle('schlecht', schlecht); toast.classList.remove('an'); void toast.offsetWidth; toast.classList.add('an'); clearTimeout(toastUhr); toastUhr = window.setTimeout(() => toast.classList.remove('an'), ms); };
   const geraet = (an: boolean) => { if (html.classList.contains('touch') !== an) html.classList.toggle('touch', an); };
@@ -51,6 +54,7 @@ export async function createUi(root: HTMLElement, act: UiActions, saved: Saved, 
   const buch = einstellungen.buch, buchOrt = { p: buch.position.clone(), g: einstellungen.gruppe };
   ebenen.wechsel = oben => {
     const imRennen = screen === 'race' || screen === 'intro'; root.classList.toggle('menue-offen', ebenen.offen); rennen.pause(imRennen && oben === rennen.pauseEl);
+    zurueck.hidden = imRennen || !oben || oben === start.el; setze(zurueckText, ebenen.offen ? 'Zurück' : 'Hauptmenü');
     // Im Rennen liegt die Spielanleitung vor der Kamera statt auf dem Teppich.
     const imBild = imRennen && oben === einstellungen.el; if (imBild !== (buch.parent === rennen.halter)) { if (imBild) { rennen.halter.add(buch); buch.position.set(0, 0, 0); buch.rotation.x = 0; einstellungen.lage!(b.hochkant); } else { buchOrt.g.add(buch); buch.position.copy(buchOrt.p); buch.rotation.x = FLACH; } } rennen.buch(imBild ? einstellungen.tasten : null); if (imBild) rennen.pause(false);
     if (imRennen) { b.gehe(null); return; } b.gehe(szenen.find(s => s.el === oben) ?? null, !b.jetzt);
@@ -73,8 +77,8 @@ export async function createUi(root: HTMLElement, act: UiActions, saved: Saved, 
       raum = r; lobby.raum(r, you); podium.raum(r, you); rennen.fahrer(r.players, you);
       const ich = r.players.find(p => p.slot === you); if (ich && b.jetzt !== garage && (ich.car !== z.profil.car || ich.color !== z.profil.color)) { z.profil.car = ich.car; z.profil.color = ich.color; zeigeProfil(); }
     },
-    intro: (t, n, sp) => rennen.vorstellen(t, n, sp), lights: n => rennen.lichter(n), map: t => rennen.karte(t), hud: d => rennen.hud(d),
-    results: rows => podium.zeige(rows), banner: (t, ton = 'plain') => rennen.melde(t, ton), finish: (p, t) => rennen.ziel(p, t),
+    intro: (t, n, sp) => rennen.vorstellen(t, [raum?.cup && `Grand Prix ${raum.cup.runde} von ${raum.cup.von}`, raum?.modus === 'chaos' && 'Chaos mit Items', `${n} Runden`].filter(Boolean).join(', '), sp), lights: n => rennen.lichter(n), map: t => rennen.karte(t), hud: d => rennen.hud(d),
+    results: rows => podium.zeige(rows), stand(s, neu) { garage.stand(s); lobby.stand(s); podium.neu(neu); }, banner: (t, ton = 'plain') => rennen.melde(t, ton), finish: (p, t) => rennen.ziel(p, t),
     get menuOpen() { return ebenen.offen; }, quality(q) { einstellungen.grafik(q); rennen.qualitaet(q); },
     toggleMenu() { if (ebenen.offen) { ebenen.alleZu(); return; } if (screen !== 'race' && screen !== 'intro') return; touch.loslassen(); act.sound('tap'); ebenen.oeffne(rennen.pauseEl, () => {}); },
     frame(dt) { const p = b.bild(dt); rennen.bild(dt); return p; }, overlay: () => rennen.male(),

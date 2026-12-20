@@ -84,8 +84,9 @@ export const createLighting: CreateLighting = (id, scene, renderer, quality, tra
   let bilder = 0; const px = new THREE.Vector2();
 
   return {
-    update(dt, zeit, focus, camera) {
-      nahStellen(focus, camera);
+    update(dt, zeit, focus, camera, ruhig) {
+      // Die nahe Schattenkarte zeichnet fast das ganze Zimmer noch einmal, im Menü reicht jedes dritte Bild.
+      if (nah) { nah.shadow.autoUpdate = !ruhig || bilder % 3 === 0; if (nah.shadow.autoUpdate) nahStellen(focus, camera); }
       // Erst im zweiten Bild fotografieren: dann sind Schattenkarten und Texturen sicher da.
       if (++bilder === 2 && plan.umgebung.echt) fotografieren();
       if (bilder === 90) fern.shadow.needsUpdate = true;

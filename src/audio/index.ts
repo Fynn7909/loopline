@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { AudioCar, GameAudio, UiSound } from '../contracts.ts';
+import { ITEMS, type ItemId } from '../../shared/chaos.ts';
 import type { RaceEvent } from '../../shared/protocol.ts';
 import type { CarPose } from '../render/pose.ts';
 import { MODE } from '../../shared/sim.ts';
@@ -14,6 +15,11 @@ import { renderMenuMusic } from './music.ts';
 const UI: Record<UiSound, { file: string; gain: number }> = {
   tap: { file: 'ui_tap', gain: 0.36 }, back: { file: 'ui_back', gain: 0.5 }, ready: { file: 'ui_ready', gain: 0.29 }, join: { file: 'ui_join', gain: 0.37 },
   leave: { file: 'ui_leave', gain: 0.4 }, start: { file: 'ui_start', gain: 0.55 }, error: { file: 'ui_error', gain: 0.4 }, toggle: { file: 'ui_toggle', gain: 0.28 },
+};
+/** Klang beim Benutzen eines Items: Datei, Pegel, Tonhöhe. */
+const ITEM: Record<ItemId, [string, number, number]> = {
+  turbo: ['i_turbo', 0.6, 1], turbo3: ['i_turbo', 0.6, 1.12], schubser: ['i_schubs', 0.6, 1], rakete: ['i_rakete', 0.7, 1.1], oel: ['i_oel', 0.6, 0.8],
+  schild: ['i_schild', 0.5, 1], magnet: ['i_magnet', 0.5, 1], blitz: ['i_blitz', 0.7, 1], geist: ['i_geist', 0.6, 0.85], haftung: ['i_haft', 0.4, 1],
 };
 const PLASTIC = new Set(['kinderzimmer', 'wohnzimmer']);
 
@@ -45,6 +51,7 @@ export function createAudio(): GameAudio {
     const names = [
       ...Object.values(UI).map(u => u.file), 'lap', 'bump', 'land', 'respawn', 'lane', 'takeoff', 'crash', 'fanfare', 'squeal', 'clack_1', 'clack_2', 'clack_3', 'clack_4',
       'note_c2', 'note_c3', 'note_c4', 'note_c5', 'amb_fire', 'amb_clock', 'amb_murmur', 'amb_waves', 'amb_wind', 'robin_1', 'robin_2', 'robin_3', 'crow', 'cheer',
+      ...Object.values(ITEM).map(q => q[0]), 'i_kiste', 'i_block', 'i_bumm',
     ];
     // Menütöne zuerst, der Rest danach; alles im Hintergrund.
     for (const n of names) { const b = await loadBuffer(c, n); if (b) bufs[n] = b; }
@@ -126,6 +133,9 @@ export function createAudio(): GameAudio {
         case 'respawn': shots.play(buf('respawn'), me ? 0.5 : 0.3, 0.7, sp, x, y, z); shots.play(buf('land'), me ? 0.3 : 0.15, 1.3, sp, x, y, z); break;
         case 'lap': if (me) { shots.play(buf('lap'), last ? 0.5 : 0.4, last ? 1.26 : 1); if (last) shots.play(buf('ui_start'), 0.45, 1.26); } break;
         case 'finish': if (me) { if (e.place === 1) { shots.play(buf('fanfare'), 0.5); shots.play(buf('cheer'), 0.3, 1); } else shots.play(buf('ui_start'), 0.5); } break;
+        case 'kiste': if (me) shots.play(buf('i_kiste'), 0.35); break;
+        case 'item': { const q = ITEM[ITEMS[e.item] as ItemId]; if (q) shots.play(buf(q[0]), me ? q[1] : q[1] * 0.7, q[2] * (0.97 + Math.random() * 0.06), sp, x, y, z); break; }
+        case 'treffer': if (e.schild) shots.play(buf('i_block'), me ? 0.7 : 0.4, 1, sp, x, y, z); else if (ITEMS[e.item] === 'rakete') shots.play(buf('i_bumm'), me ? 0.8 : 0.5, 1, sp, x, y, z); else if (ITEMS[e.item] === 'oel') shots.play(buf('squeal'), me ? 0.5 : 0.3, 1.1, sp, x, y, z); else shots.play(buf('bump'), me ? 0.6 : 0.4, 0.8, sp, x, y, z); break;
         case 'falsestart': if (me) shots.play(buf('ui_error'), 0.6); break;
       }
     },

@@ -40,9 +40,10 @@ export async function wohnzimmer(track: Track, quality: Quality): Promise<Enviro
   const netze = b.fertig(mats), lampe = oben.fertig(mats); group.add(...netze, ...lampe, draussen); programmStellen(0);
   if (import.meta.env.DEV) { const t = performance.now(), h = pruefeFreiraum(track, [...b.teile, ...oben.teile]); if (h.length) console.error('Freiraum verletzt: ' + JSON.stringify(h)); else console.info(`Freiraum frei: ${b.teile.length} Teile in ${Math.round(performance.now() - t)} ms`); }
   const floorAt = hoehen(flaechen), wand = [0, 1, 2, 3].map(i => netze.filter(m => m.name.split('|')[1] === `w${i}`)); wand[0].push(feuer); wand[1].push(schirm, schein);
+  const look = bahnLook(l, floorAt); // vor dem Warten, damit auch die Bilder der Bahn da sind
   await l.bereit();
   return {
-    group, look: bahnLook(l, floorAt), floorAt, blocked: hindernisse([...b.teile, ...oben.teile]), podium: { pos: new THREE.Vector3(PODIUM.x, GRUND + FLOR * 0.7, PODIUM.z), yaw: PODIUM.yaw }, night: true, toy: true,
+    group, look, floorAt, blocked: hindernisse([...b.teile, ...oben.teile]), podium: { pos: new THREE.Vector3(PODIUM.x, GRUND + FLOR * 0.7, PODIUM.z), yaw: PODIUM.yaw }, night: true, toy: true,
     update(_dt, zeit, camera) { programmStellen(zeit); const { x, y, z } = camera.position, an = y < RAUM.y1 - 6; for (const m of lampe) m.visible = an; draussen.visible = an; [x < x1, x > x0, z < z1, z > z0].forEach((zeigen, i) => { for (const m of wand[i]) m.visible = zeigen; }); },
     dispose() { group.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (const m of eigene) (m.material as THREE.Material).dispose(); l.dispose(); },
   };

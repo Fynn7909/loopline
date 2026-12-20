@@ -29,10 +29,10 @@ export function einrichten(b: Bau, track: Track, weich: (n: string) => THREE.Buf
 
   // ---------- Aufbauten ----------
   A.startportal(b, track, 0, standHoehe); for (const z of track.zones) if (z.kind === 'loop') A.loopingTurm(b, track, z, standHoehe, 11.4);
-  [344, 361.5, 379, 396.5, 414].forEach((s, i) => { const q = stapelUnter(b, track, s, 16.8, 51 + i * 9, standHoehe); if (q) fl.push(q); });
-  [1098, 1115.5, 1133, 1150.5].forEach((s, i) => { const q = stapelUnter(b, track, s, 16.8, 17 + i * 5, standHoehe); if (q) fl.push(q); });
-  for (const s of [776, 792, 808, 823]) A.bock(b, track, s, standHoehe); for (const s of [1345, 1368, 1391, 1414, 1490, 1512, 1534, 1556, 1577, 1597, 1615]) A.bock(b, track, s, standHoehe);
-  A.bogenbruecke(b, track, 1416, 1488, 13);
+  [328, 345.5, 363, 380.5, 398].forEach((s, i) => { const q = stapelUnter(b, track, s, 16.8, 51 + i * 9, standHoehe); if (q) fl.push(q); });
+  [1082, 1099.5, 1117, 1134.5].forEach((s, i) => { const q = stapelUnter(b, track, s, 16.8, 17 + i * 5, standHoehe); if (q) fl.push(q); });
+  for (const s of [760, 776, 792, 807]) A.bock(b, track, s, standHoehe); for (const s of [1329, 1352, 1375, 1398, 1474, 1496, 1518, 1540, 1561, 1581, 1599]) A.bock(b, track, s, standHoehe);
+  A.bogenbruecke(b, track, 1400, 1472, 13);
   const sprung = track.zones.find(z => z.kind === 'jump'); if (sprung) {
     const a = sprung.gapStart, e = sprung.gapEnd; A.keil(b, track, sprung.start + 1, a, M.SITZ); A.keil(b, track, e, Math.min(sprung.end, e + 34), M.TISCH); A.kante(b, track, a - 0.2, 1); A.kante(b, track, e + 0.2, -1);
     for (const d of [6, 16, 26]) for (const q of [-1, 1]) A.leuchtpfosten(b, track, sprung.start - d, q, () => M.SITZ); A.schild(b, track, sprung.start - 4, -1, () => M.SITZ, 'sprung');

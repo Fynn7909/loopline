@@ -1,4 +1,5 @@
-import { DRIVE as D, DT, TICK_RATE, TRACK, laneOffset } from './config.ts';
+import { DRIVE as D, DT, TICK_RATE, TRACK, laneOffset, wesen, type Wesen } from './config.ts';
+import { gefahrAt, TREFFER } from './gefahr.ts';
 import { KIND } from './track/pieces.ts';
 import { newFrame, type Track } from './track/track.ts';
 
@@ -8,7 +9,7 @@ import { newFrame, type Track } from './track/track.ts';
  */
 export const MODE = { drive: 0, air: 1, crash: 2 } as const;
 
-export interface CarInput { throttle: number; brake: number; /** -1 links, 1 rechts, nur im Moment des Drückens */ lane: number }
+export interface CarInput { throttle: number; brake: number; /** -1 links, 1 rechts, nur im Moment des Drückens */ lane: number; /** Item einsetzen, nur im Moment des Drückens */ use?: boolean }
 export const NO_INPUT: CarInput = { throttle: 0, brake: 0, lane: 0 };
 
 export interface Car {
@@ -35,11 +36,17 @@ export interface Car {
   bufDir: number; bufT: number;
   /** Motor gesperrt (Frühstart), in Ticks. */
   hold: number;
+  // Chaos-Modus, Zeiten in Ticks (0 = aus). `item` 0 = leer, sonst Nummer aus ITEMS; `wurf` = Auslosung läuft noch.
+  item: number; menge: number; wurf: number;
+  turbo: number; schild: number; haftung: number; blitz: number; oel: number; geist: number;
   // Nur zur Anzeige und für den Ton:
   load: number; throttle: number; brake: number; draft: number;
 }
 
 export type SimEvent =
+  | { type: 'item'; car: number; item: number }
+  | { type: 'kiste'; car: number }
+  | { type: 'treffer'; car: number; von: number; item: number; /** Schild hat gehalten */ schild: boolean }
   | { type: 'crash'; car: number; side: number; v: number }
   | { type: 'respawn'; car: number }
   | { type: 'lane'; car: number; dir: number }
@@ -51,6 +58,7 @@ export function newCar(lane: number): Car {
   return {
     active: true, s: 0, v: 0, lane, from: lane, laneT: 1, slip: 0, risk: 0, mode: MODE.drive, modeT: 0, h: 0, vy: 0,
     crashSide: 0, crashV: 0, ghost: 0, guard: 0, bufDir: 0, bufT: 0, hold: 0, load: 0, throttle: 0, brake: 0, draft: 0,
+    item: 0, menge: 0, wurf: 0, turbo: 0, schild: 0, haftung: 0, blitz: 0, oel: 0, geist: 0,
   };
 }
 export function copyCar(a: Car, o: Car): Car { return Object.assign(o, a); }
@@ -61,7 +69,7 @@ export function carOffset(c: Car): number {
   return a + (b - a) * ease(c.laneT);
 }
 export const isCrashed = (c: Car): boolean => c.mode === MODE.crash;
-const solid = (c: Car): boolean => c.active && c.mode !== MODE.crash && c.ghost <= 0;
+const solid = (c: Car): boolean => c.active && c.mode !== MODE.crash && c.ghost <= 0 && c.geist <= 0;
 
 const F = newFrame();
 
@@ -69,13 +77,13 @@ export interface Forces { load: number; side: number; normal: number; slope: num
 const OUT: Forces = { load: 0, side: 0, normal: 0, slope: 0, metric: 1, kr: 0 };
 
 /** Belastung der Reifen an einer Stelle: 1 = Haftgrenze. */
-export function forces(track: Track, s: number, offset: number, v: number, throttle: number): Forces {
+export function forces(track: Track, s: number, offset: number, v: number, throttle: number, grip = 1): Forces {
   track.frame(s, F);
   const metric = Math.max(0.3, 1 - offset * F.kr);
   const kr = F.kr / metric;
   const lateral = kr * v * v + D.gravity * F.ry;
   const normal = F.ku * v * v + D.gravity * F.uy;
-  const hold = (D.grip * Math.max(0, normal) + D.magnet) * (track.def.grip ?? 1);
+  const hold = (D.grip * Math.max(0, normal) + D.magnet) * (track.def.grip ?? 1) * grip;
   OUT.load = Math.abs(lateral) / hold * (1 + D.throttleLoad * throttle);
   OUT.side = -Math.sign(lateral);
   OUT.normal = normal; OUT.slope = F.ty; OUT.metric = metric; OUT.kr = kr;
@@ -86,12 +94,17 @@ export class Sim {
   readonly track: Track;
   readonly cars: Car[];
   events: SimEvent[] = [];
+  /** Eigenschaften je Auto, siehe AUTOS in config.ts. */
+  readonly art: readonly Wesen[];
+  /** Ticks seit Grün, für die Gefahren. Vor jedem Schritt setzen. */
+  uhr = -1;
   /** Im Browser dürfen fremde Autos nicht auf Verdacht abfliegen, das entscheidet der Server. */
   canCrash: (i: number) => boolean = () => true;
 
-  constructor(track: Track, count: number) {
+  constructor(track: Track, count: number, autos: readonly (string | null)[] = []) {
     this.track = track;
     this.cars = Array.from({ length: count }, (_, i) => newCar(i));
+    this.art = this.cars.map((_, i) => wesen(autos[i]));
   }
 
   /** Ist Platz auf `lane` neben dem Auto? */
@@ -126,6 +139,13 @@ export class Sim {
     c.modeT++;
     if (c.ghost > 0) c.ghost--;
     if (c.guard > 0) c.guard--;
+    if (c.turbo > 0) c.turbo--;
+    if (c.schild > 0) c.schild--;
+    if (c.haftung > 0) c.haftung--;
+    if (c.blitz > 0) c.blitz--;
+    if (c.oel > 0) c.oel--;
+    if (c.geist > 0) c.geist--;
+    const w = this.art[i];
 
     if (c.mode === MODE.crash) {
       c.throttle = 0; c.brake = 0; c.load = 0; c.draft = 0;
@@ -164,19 +184,23 @@ export class Sim {
     const off = carOffset(c);
     if (c.mode === MODE.air) { this.stepAir(i, off); return; }
 
-    const fo = forces(track, c.s, off, c.v, thr);
-    const { load, side, normal, slope, metric } = fo;
+    const fo = forces(track, c.s, off, c.v, thr, w.haftung * (c.haftung > 0 ? D.superHaftung : c.oel > 0 ? D.oelHaftung : c.turbo > 0 ? D.turboHaftung : 1));
+    const { side, normal, slope, metric } = fo;
+    // Kopfüber drückt der Schwung das Auto in die Bahn: Dort fällt man nur herunter, wenn man zu langsam ist.
+    const load = track.kindAt(c.s) === KIND.loop ? Math.min(0.6, fo.load) : fo.load;
     c.load = load;
 
     // Längs: Motor, Bremse, Rollen, Hangabtrieb
-    const top = D.topSpeed + D.draftTopSpeed * c.draft;
+    const turbo = c.turbo > 0, top = (D.topSpeed * w.tempo + D.draftTopSpeed * c.draft + (turbo ? D.turboTempo : 0)) * (c.blitz > 0 ? D.blitzTempo : 1);
     let a = -D.gravity * slope;
     if (thr > 0) {
       const x = Math.min(1.2, c.v / top);
-      a += thr * (D.engineAccel * (track.kindAt(c.s) === KIND.loop ? D.loopEngine : 1) * (1 - x * x) + D.draftAccel * c.draft * (1 - x));
+      a += thr * (D.engineAccel * w.anzug * (track.kindAt(c.s) === KIND.loop ? D.loopEngine : 1) * (1 - x * x) + D.draftAccel * c.draft * (1 - x));
     }
+    if (turbo && c.v < top) a += D.turboSchub;
+    if (c.blitz > 0 && c.v > top) a -= D.blitzBremse;
     a -= (1 - thr) * (D.coastDecel + D.coastDrag * c.v) * Math.min(1, c.v);
-    a -= brk * D.brakeDecel;
+    a -= brk * D.brakeDecel * w.bremse;
     if (load > 1) a -= D.slideScrub * Math.min(1.5, load - 0.6);
     c.v = Math.max(0, c.v + a * DT);
 
@@ -202,6 +226,7 @@ export class Sim {
 
     const before = kind;
     c.s += c.v / metric * DT;
+    if (this.gefahr(i)) return;
     if (before !== KIND.gap && track.kindAt(c.s) === KIND.gap) {
       track.frame(c.s, F);
       c.mode = MODE.air; c.modeT = 0; c.h = 0; c.vy = c.v * slope;
@@ -229,9 +254,26 @@ export class Sim {
     }
   }
 
+  /** Trifft gerade ein Brocken die Spur, auf der das Auto fährt? */
+  private gefahr(i: number): boolean {
+    const g = this.track.def.gefahren, c = this.cars[i];
+    if (!g || this.uhr < 0 || c.ghost > 0 || c.geist > 0 || !this.canCrash(i)) return false;
+    const L = this.track.length, s = this.track.wrap(c.s);
+    for (let k = 0; k < g.length; k++) {
+      let d = Math.abs(s - g[k].at * L); if (d > L / 2) d = L - d;
+      if (d > TREFFER) continue;
+      const z = gefahrAt(g[k], k, this.uhr);
+      if (z.phase !== 'liegt' || !(z.spuren & (1 << (c.laneT < 0.5 ? c.from : c.lane)))) continue;
+      if (c.schild > 0) { c.schild = 0; c.ghost = 60; this.events.push({ type: 'treffer', car: i, von: -1, item: 0, schild: true }); return false; }
+      this.crash(i, i % 2 ? 1 : -1); return true;
+    }
+    return false;
+  }
+
   crash(i: number, side: number): void {
     const c = this.cars[i];
     c.mode = MODE.crash; c.modeT = 0; c.crashSide = side; c.crashV = c.v; c.v = 0; c.risk = 0;
+    c.turbo = c.schild = c.haftung = c.blitz = c.oel = c.geist = 0;
     this.events.push({ type: 'crash', car: i, side, v: c.crashV });
   }
 
@@ -259,7 +301,8 @@ export class Sim {
         // a fährt hinten auf b auf
         const rel = a.v - b.v;
         if (rel > 0) {
-          const push = Math.min(D.bumpMaxPush, rel * 0.5 * (1 + D.bumpRestitution));
+          // Schwere Autos schieben mehr und lassen sich weniger schieben.
+          const push = Math.min(D.bumpMaxPush, rel * 0.5 * (1 + D.bumpRestitution)) * this.art[i].gewicht / this.art[k].gewicht;
           b.v += push;
           a.v = Math.max(0, Math.min(a.v, b.v - rel * D.bumpRestitution * 0.5));
           b.guard = Math.round(D.bumpGuard * TICK_RATE);

@@ -62,6 +62,15 @@ export const DRIVE = {
   respawnTime: 2,
   ghostTime: 1.4,         // nach dem Aufstellen kurz ohne Zusammenstöße
 
+  // Chaos-Modus
+  turboTempo: 20,
+  turboSchub: 30,
+  turboHaftung: 1.12,     // der Schub soll helfen, nicht sofort rauswerfen
+  superHaftung: 4,
+  oelHaftung: 0.45,
+  blitzTempo: 0.5,
+  blitzBremse: 30,
+
   // Frühstart
   falseStartPenalty: 1.2,
 } as const;
@@ -77,3 +86,13 @@ export const laneOffset = (lane: number): number => (lane - (TRACK.lanes - 1) / 
 
 /** Angezeigte km/h pro Einheit/s. */
 export const KMH = 3.6;
+
+/** Was ein Auto besonders gut oder schlecht kann, 1 = normal. Ausgeglichen mit tools/autos.ts. */
+export interface Wesen { tempo: number; anzug: number; haftung: number; bremse: number; gewicht: number }
+export const AUTOS: Record<string, Wesen> = {
+  sport: { tempo: 1.01, anzug: 1.02, haftung: 1.005, bremse: 1, gewicht: 1 },
+  muscle: { tempo: 1.03, anzug: 1.16, haftung: 0.95, bremse: 0.9, gewicht: 1.35 },
+  rallye: { tempo: 0.97, anzug: 1.08, haftung: 1.04, bremse: 1.05, gewicht: 1.1 },
+  formel: { tempo: 1.01, anzug: 0.92, haftung: 1.045, bremse: 1.15, gewicht: 0.7 },
+};
+export const wesen = (id?: string | null): Wesen => (id && Object.hasOwn(AUTOS, id) ? AUTOS[id] : AUTOS.sport);

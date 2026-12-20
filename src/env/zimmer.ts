@@ -66,10 +66,11 @@ export async function kinderzimmer(track: Track, quality: Quality): Promise<Envi
   if (import.meta.env.DEV) { const t = performance.now(), h = pruefeFreiraum(track, b.teile); if (h.length) console.error('Freiraum verletzt: ' + JSON.stringify(h)); else console.info(`Freiraum frei: ${b.teile.length} Teile in ${Math.round(performance.now() - t)} ms`); }
 
   const floorAt = hoehen(flaechen);
+  const look = bahnLook(l, floorAt); // vor dem Warten, damit auch die Bilder der Bahn da sind
   await l.bereit();
   const nurInnen = [...lampe, draussen], wand = [0, 1, 2, 3].map(i => netze.filter(m => m.name.split('|')[1] === `w${i}`));
   return {
-    group, look: bahnLook(l, floorAt), floorAt, blocked: hindernisse(b.teile),
+    group, look, floorAt, blocked: hindernisse(b.teile),
     podium: { pos: new THREE.Vector3(PODIUM.x, GRUND + FLOR * 0.7, PODIUM.z), yaw: PODIUM.yaw }, night: false, toy: true,
     update(_dt, _t, camera) { const an = camera.position.y < RAUM.y1; for (const m of nurInnen) m.visible = an;
       const { x, z } = camera.position; [x < 180, x > -180, z < 212, z > -212].forEach((zeigen, i) => { for (const m of wand[i]) m.visible = zeigen; }); },
@@ -153,7 +154,7 @@ function strecke(b: Bau, track: Track, flaechen: Flaeche[]): void {
   startbogen(b, track, 0, standHoehe); loopingGeruest(b, track, standHoehe);
   [701, 718.5, 736, 753.5, 771, 788.5, 876, 893.5, 911, 928.5, 946, 963.5, 981].forEach((s, i) => { const f = stapelUnter(b, track, s, 16.6, 31 + i * 7, standHoehe); if (f) flaechen.push(f); });
   for (const [s, f] of [[806, FARBE.terra], [823.5, FARBE.petrol], [853.5, FARBE.salbei]]) pfeiler(b, track, s, f, standHoehe);
-  const z = track.zones[0]; if (z) for (const [d, q] of [[20, 1], [20, -1], [44, 1], [44, -1], [68, 1]]) pfeilschild(b, track, z.start - d, q, standHoehe);
+  const z = track.zones[0]; if (z) for (const [d, q] of [[20, 1], [20, -1], [44, 1], [44, -1], [68, 1]].filter(([d, q]) => d !== 44 || q > 0)) pfeilschild(b, track, z.start - d, q, standHoehe);
 }
 
 // ---------------------------------------------------------------- Spielzeug, in Szenen geordnet

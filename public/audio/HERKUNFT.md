@@ -16,6 +16,7 @@ und kein kostenpflichtiger Dienst benutzt.
 | fanfare, cheer | win/fanfare, crowd/cheer |
 | amb_fire, amb_clock, amb_murmur, amb_waves, amb_wind | fire/small, clock/ticktock, cafe/busy, waves/sand, wind/open |
 | robin_1…3, crow | chirp/robin, crow/caw (die „Möwen“ am Küstenring sind die Krähe, höher abgespielt: earshot hat keine Möwe) |
+| i_kiste, i_turbo, i_schubs, i_rakete, i_bumm, i_oel, i_schild, i_block, i_magnet, i_blitz, i_geist, i_haft | gem/sparkle, fire/whoosh, jump/spring, pass/air, explosion/small, splash/small, heal/glow, shield/block, magic/cast, thunder/crack, teleport/out, power_up/rise |
 | note_c2…c5 | note/felt_piano in vier Tonhöhen; daraus rechnet der Browser die Menümusik |
 
 Nicht als Datei vorhanden, im Code erzeugt: Motor (Oszillatoren), Rollrauschen, Funken, Ampeltöne, Quietsch-Tonanteil.

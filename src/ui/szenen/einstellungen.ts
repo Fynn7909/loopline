@@ -8,9 +8,9 @@ const { C, setz } = K;
 const GRAFIK: Record<Quality, string> = { niedrig: 'Niedrig', mittel: 'Mittel', hoch: 'Hoch', ultra: 'Ultra' };
 type Geraet = 'tasten' | 'pad' | 'touch';
 const STEUERUNG: Record<Geraet, [string, string[]][]> = {
-  tasten: [['Gas', ['W']], ['Bremse', ['S']], ['Spur wechseln', ['A', 'D']], ['Kamera wechseln', ['C']], ['Umsehen', ['Maus']], ['Menü', ['Esc']]],
-  pad: [['Gas', ['RT']], ['Bremse', ['LT']], ['Spur wechseln', ['Stick links']], ['Kamera wechseln', ['Y']], ['Umsehen', ['Stick rechts']], ['Menü', ['Start']]],
-  touch: [['Gas', ['Großer Knopf']], ['Bremse', ['Knopf daneben']], ['Spur wechseln', ['Pfeile']], ['Umsehen', ['Wischen']], ['Kamera, Menü', ['Oben rechts']]],
+  tasten: [['Gas', ['W']], ['Bremse', ['S']], ['Spur wechseln', ['A', 'D']], ['Item einsetzen', ['Leertaste', 'E']], ['Kamera wechseln', ['C']], ['Umsehen', ['Maus']], ['Menü', ['Esc']]],
+  pad: [['Gas', ['RT']], ['Bremse', ['LT']], ['Spur wechseln', ['Stick links']], ['Item einsetzen', ['A', 'RB']], ['Kamera wechseln', ['Y']], ['Umsehen', ['Stick rechts']], ['Menü', ['Start']]],
+  touch: [['Gas', ['Großer Knopf']], ['Bremse', ['Knopf daneben']], ['Spur wechseln', ['Pfeile']], ['Item einsetzen', ['Aufs Item tippen']], ['Umsehen', ['Wischen']], ['Kamera, Menü', ['Oben rechts']]],
 };
 /** Einstellungen: aufgeklappte Spielanleitung. Die Regler sind Autos auf kleinen Bahnen. */
 export async function bauEinstellungen(z: Zeug, start: Settings) {
@@ -19,7 +19,7 @@ export async function bauEinstellungen(z: Zeug, start: Settings) {
   const dazu = (k: HTMLElement, d: K.Druck) => { el.append(k); tasten.push(taste(k, d)); };
   let uhr = 0; const sende = () => act.settings({ ...s }), bald = () => { if (!uhr) uhr = window.setTimeout(() => { uhr = 0; sende(); }, 60); }, prozent = (x: number) => `${Math.round(x * 100)} %`;
   const links = halb((x, w) => { x.fillStyle = C.gelb; x.fillRect(0, 0, w, 20); ['Musik', 'Effekte', 'Kamerawackeln', 'Maus'].forEach((n, i) => K.schrift(x, n, 1.1, 6.6 + i * 3.2, 0.72, 'Rubik')); });
-  const rechtsMale = (ge: Geraet): K.Male => (x, w) => { x.fillStyle = '#ffd04a'; x.fillRect(0, 0, w, 20); STEUERUNG[ge].forEach(([n], i) => { const y = 5 + i * 1.9; K.schrift(x, n, 1.1, y, 0.72, 'Rubik'); K.punktlinie(x, 1.1, w - 1.1, y + 0.95, 0.09); }); }, rechts = halb(rechtsMale('tasten'));
+  const rechtsMale = (ge: Geraet): K.Male => (x, w) => { x.fillStyle = '#ffd04a'; x.fillRect(0, 0, w, 20); STEUERUNG[ge].forEach(([n], i) => { const y = 4.75 + i * 1.65; K.schrift(x, n, 1.1, y, 0.72, 'Rubik'); K.punktlinie(x, 1.1, w - 1.1, y + 0.83, 0.09); }); }, rechts = halb(rechtsMale('tasten'));
   const t = K.text('Spielanleitung', { g: 1.2, d: 0.5, farbe: C.weiss, seite: C.rot, a: 'links', fase: 0.05 }); t.position.set(-6.4, 7.9, 0.35); links.x.add(t);
   // ---------- Grafik ----------
   const stufen = QUALITIES.map((q, i) => { const d = K.knopf(GRAFIK[q], 3, 1.4, C.weiss, { g: 0.55, schrift: C.tinte }); d.o.position.set(-4.95 + i * 3.3, 5.2, 0.35); links.x.add(d.o); const k = teile.knopf(`Grafik ${GRAFIK[q]}`, () => { if (s.quality === q) return; s.quality = q; zeigeGrafik(); sende(); }, { sound: 'toggle' }); dazu(k, d); return { q, d, k }; });
@@ -38,7 +38,7 @@ export async function bauEinstellungen(z: Zeug, start: Settings) {
   // ---------- Steuerung ----------
   const geraete = (['tasten', 'pad', 'touch'] as const).map((w, i) => {
     const d = K.knopf(['Tastatur', 'Controller', 'Touch'][i], 4, 1.4, C.weiss, { g: 0.55, schrift: C.tinte }); d.o.position.set(-4.5 + i * 4.4, 7.5, 0.35); rechts.x.add(d.o); const k = teile.knopf(`Steuerung ${['Tastatur', 'Controller', 'Touch'][i]}`, () => geraet(w), { sound: 'toggle' }); dazu(k, d);
-    const kappen = new THREE.Group(); rechts.x.add(kappen); STEUERUNG[w].forEach(([, ks], j) => { let x = 6.5; for (const t of [...ks].reverse()) { const br = Math.max(1.35, t.length * 0.5 + 0.6), o = K.knopf(t, br, 1.25, C.weiss, { g: 0.55, schrift: C.tinte, d: 0.5 }).o; o.position.set(x - br / 2, 4.5 - j * 1.9, 0.35); kappen.add(o); x -= br + 0.22; } }); return { w, d, k, kappen };
+    const kappen = new THREE.Group(); rechts.x.add(kappen); STEUERUNG[w].forEach(([, ks], j) => { let x = 6.5; for (const t of [...ks].reverse()) { const br = Math.max(1.35, t.length * 0.5 + 0.6), o = K.knopf(t, br, 1.25, C.weiss, { g: 0.55, schrift: C.tinte, d: 0.5 }).o; o.position.set(x - br / 2, 4.75 - j * 1.65, 0.35); kappen.add(o); x -= br + 0.22; } }); return { w, d, k, kappen };
   });
   const geraet = (w: Geraet) => { for (const x of geraete) { waehle(x.d, x.k, x.w === w); x.kappen.visible = x.w === w; } rechts.x.male(rechtsMale(w)); };
   const kF = K.knopf('Fertig', 6.5, 2.3, C.rot, { g: 1, r: 1.1, d: 0.9, sockel: C.tinte }); kF.o.position.set(3.2, -7.8, 0.35); rechts.x.add(kF.o); dazu(teile.knopf('Fertig', () => z.zu(), { sound: 'back' }), kF);

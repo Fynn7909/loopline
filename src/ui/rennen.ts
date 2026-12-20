@@ -8,6 +8,7 @@ import type { Hud, Quality } from '../contracts.ts';
 import { lege, taste, type Taste } from './buehne.ts';
 import { h, RUHIG, zeit } from './dom.ts';
 import * as K from './kit.ts';
+import { bauFach } from './itemfach.ts';
 import { AUTO_NAMEN } from './namen.ts';
 import type { Zeug } from './szenen/zeug.ts';
 const { C } = K, HY = 20 * Math.tan(Math.PI / 12), MIN_HX = 6;
@@ -19,7 +20,7 @@ type Form = 'pc' | 'touch' | 'hoch';
  * Rennanzeige aus echten 3D-Teilen. Wird mit eigenem Licht und eigener Kantenglättung über das fertige Spielbild gelegt.
  * hud() kommt 30-mal pro Sekunde und merkt sich nur die Werte, bild() bewegt die Teile, male() zeichnet sie.
  */
-export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void) {
+export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void, /** Touch-Feld, über dem das Item-Fach liegt. */ itemfeld: HTMLElement) {
   const { teile, act } = z, r = z.b.v.renderer, S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 1, 120);
   const pm = new THREE.PMREMGenerator(r); S.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; pm.dispose(); S.environmentIntensity = 0.42; const sonne = new THREE.DirectionalLight('#fff3e0', 1.75); sonne.position.set(-6, 9, 12); S.add(sonne);
   let Z = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); const quad = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -51,6 +52,11 @@ export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void
   const zettel = an(new THREE.Group(), { sx: 1, sy: 1, dx: -1.85, dy: -1.15 }, { dx: -5.4, dy: -0.95, s: 0.85 }, { dx: -1.7, dy: -2.9, s: 0.9 }); zettel.rotation.set(0.05, -0.34, -0.03); const zf = K.aufdruck(2.82, 1.28, () => {}, 170), nagel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 16), K.plastik(C.rot)); zf.position.z = 0.17; nagel.position.set(0, 0.56, 0.24); zettel.add(K.platte(2.9, 1.36, 0.16, 0.08, K.plastik('#e0a400')), zf, nagel);
   const karte = an(new THREE.Group(), { sx: 1, sy: 1, dx: -1.6, dy: -3.35 }, { dy: -3.5, s: 0.85 }, { dy: -5.1, s: 0.9 }); karte.rotation.set(-0.22, -0.42, 0.03); const rasen = K.platte(2.24, 2.24, 0.1, 0.12, K.matt(C.gruen)); rasen.position.z = 0.17; karte.add(K.platte(2.5, 2.5, 0.2, 0.2, K.plastik(C.weiss)), rasen); const bahn = new THREE.Group(); karte.add(bahn); let orte: THREE.Vector3[] = [];
   const perlen = Array.from({ length: MAX_PLAYERS }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), K.plastik(C.rot, { roughness: 0.15 })); m.visible = false; karte.add(m); return m; });
+  // ---------- Item-Fach, nur im Chaos-Modus: am PC links in der Mitte, bei Touch genau auf dem Item-Knopf ----------
+  const fach = bauFach(); fach.g.rotation.y = 0.26; an(fach.g, { sx: -1, sy: 0, dx: 1.7, dy: 1.02, s: 0.8 }); let mitFach = false;
+  const fachAufKnopf = () => { const q = itemfeld.getBoundingClientRect(); if (!q.width) return; const e = 2 * hx / innerWidth; fach.g.position.set((q.left + q.width / 2) * e - hx, (innerHeight / 2 - q.top - q.height / 2) * e, 0); fach.g.scale.setScalar(q.width * e / 3.06); };
+  /** Am PC machen Platzzahl und Rundenzähler dem Fach Platz. */
+  const CHAOS_PC = new Map<THREE.Object3D, Lage>([[platz, { sx: -1, sy: -1, dx: 1.2, dy: 1.5, s: 0.68 }], [runde, { sx: -1, sy: -1, dx: 3.5, dy: 0.9, s: 0.9 }]]);
   // ---------- Meldung auf Klebestreifen ----------
   const meld = an(new THREE.Group(), { sx: 0, sy: 1, dx: 0, dy: -1.05 }, { dy: -2.9 }, { dy: -8.2 }); meld.rotation.set(0.12, 0, 0.025); let band: K.Streifen | null = null, bandText = '', bandBis = 0, bandT = 0, nachricht = { t: '', f: C.papier as string };
   const klebe = (t: string, f = C.papier) => { if (t === bandText) return; K.weg(band); band = null; bandText = t; bandT = 0; if (!t) return; band = K.streifen(t, Math.min(12.5, K.textbreite(t, 0.62) + 1.4), 0.95, 0.62, f); meld.add(band); };
@@ -62,7 +68,7 @@ export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void
   // ---------- Ziel: große Schrift, Stern, Konfetti ----------
   const sieg = an(new THREE.Group(), { sx: 0, sy: 0, dx: 0, dy: 0 }, {}, { s: 0.78 }), wort = new THREE.Group(), stern = new THREE.Group(), streif = new THREE.Group(); wort.position.set(-0.6, 0.6, 0); let wortT: K.Text3 | null = null, sternT: K.Text3 | null = null, siegT = -1, siegAn = false; stern.add(K.platte(0, 0, 0.45, 0, K.plastik(C.gelb), K.zackenform(1.5))); stern.position.set(5.3, 1.7, 0.5);
   LF.slice().reverse().forEach((f, i) => { const m = K.platte(60, 0.34, 0.5 + i * 0.16, 0.04, K.plastik(f)); m.position.y = -i * 0.34; streif.add(m); }); streif.position.set(0, -2.75, -0.6); streif.rotation.set(0.15, 0, 0.015); sieg.add(wort, stern, streif); let siegBand: K.Streifen | null = null;
-  const N = 220, konf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.26, 0.02), new THREE.MeshStandardMaterial({ roughness: 0.5 }), N), stueck = Array.from({ length: N }, (_, i) => ({ x: (i * 0.6180339 % 1 - 0.5) * 24, y: (i * 0.7548776 % 1) * 13, z: (i * 0.5698402 % 1) * 8 - 3, w: i * 1.7, v: 1.1 + (i * 0.37 % 1) })), ob = new THREE.Object3D(); for (let k = 0; k < N; k++) konf.setColorAt(k, new THREE.Color([C.rot, C.gelb, C.blau, C.creme, C.gruen, C.orange][k % 6])); konf.frustumCulled = false; sieg.add(konf);
+  const konf = K.konfetti(); sieg.add(konf);
   // ---------- Esc-Menü im Rennen ----------
   const pause = an(new THREE.Group(), { sx: 0, sy: 0, dx: 2.9, dy: 1 }, { dx: 0, dy: -0.2, s: 1.15 }, { dx: 0, dy: 0, s: 1.5 }); const pt = K.text('Kurze Pause?', { g: 0.4, d: 0.16, farbe: C.weiss, seite: C.rot, fase: 0.02 }), ps = K.text('Die anderen fahren weiter!', { g: 0.2, d: 0.03, farbe: C.tinte, fase: 0.004 }); pt.position.set(0, 2.25, 0.4); ps.position.set(0, 1.6, 0.4); pause.add(K.platte(4.9, 5.9, 0.4, 0.25, K.plastik(C.gelb)), pt, ps); let pauseT = 0, sicher = 0;
   const pk = ([['Weiterfahren', C.rot, 0.55, 1.15, C.weiss], ['Einstellungen', C.blau, -0.85, 0.95, C.weiss], ['Rennen verlassen', C.weiss, -2.1, 0.95, C.tinte]] as const).map(([t, f, y, ho, s]) => { const k = K.knopf(t, 4, ho, f, { g: ho * 0.34, schrift: s, d: 0.42 }); k.o.position.set(0, y, 0.4); pause.add(k.o); return k; });
@@ -72,13 +78,13 @@ export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void
   // ---------- Spielanleitung, wenn sie mitten im Rennen aufgeht ----------
   const halter = new THREE.Group(); halter.rotation.x = 0; S.add(halter); let buchTasten: Taste[] | null = null;
 
-  const teileImRennen = [turm, platz, runde, tempo, zettel, karte], alles = [...teileImRennen, ampel, intro, sieg, pause, meld]; for (const o of alles) o.visible = false;
+  fach.g.visible = false; const teileImRennen = [turm, platz, runde, tempo, zettel, karte], alles = [...teileImRennen, ampel, intro, sieg, pause, meld]; for (const o of alles) o.visible = false;
   const rand = h('div', 'gefahrenrand'), ansage = h('p', 'nurhoeren'); ansage.setAttribute('role', 'status'); const el = h('section', 'ansicht', rand, ansage); el.setAttribute('aria-label', 'Rennen');
-  let zustand: 'aus' | 'intro' | 'rennen' = 'aus', pausiert = false, form: Form | '' = '', hx = 9, da = 0, letzterPlatz = 0, hop = 0, vZeit = -1, vBeste = -2, vRunde = 0, kipp = 0, gefahr = 0, tempoAn = 0; const d: Hud = { place: 1, count: 1, lap: 1, laps: 3, time: 0, best: null, kmh: 0, danger: 0, crashed: false, finished: false, stalled: false, camera: 'chase', order: [], dots: [] };
+  let zustand: 'aus' | 'intro' | 'rennen' = 'aus', pausiert = false, form: Form | '' = '', hx = 9, da = 0, letzterPlatz = 0, hop = 0, vZeit = -1, vBeste = -2, vRunde = 0, kipp = 0, gefahr = 0, tempoAn = 0; const d: Hud = { place: 1, count: 1, lap: 1, laps: 3, time: 0, best: null, kmh: 0, danger: 0, crashed: false, finished: false, chaos: null, stalled: false, camera: 'chase', order: [], dots: [] };
   const groesse = new THREE.Vector2(), P = new THREE.Vector2();
   const richte = () => {
     r.getDrawingBufferSize(P); const a = P.x / P.y, f: Form = a < 0.95 ? 'hoch' : document.documentElement.classList.contains('touch') ? 'touch' : 'pc'; if (P.equals(groesse) && f === form) return; groesse.copy(P); form = f; Z.setSize(P.x, P.y); cam.aspect = a; const k = Math.max(1, MIN_HX / (HY * a)); cam.position.z = 20 * k; hx = HY * a * k; const hy = HY * k; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    for (const { o, l } of anker) { const q = l[f], s = q.s ?? 1; o.position.set(q.sx * hx + q.dx, q.sy * hy + q.dy, 0); o.scale.setScalar(s); o.userData.s = s; }
+    for (const { o, l } of anker) { const q = mitFach && f === 'pc' ? CHAOS_PC.get(o) ?? l[f] : l[f], s = q.s ?? 1; o.position.set(q.sx * hx + q.dx, q.sy * hy + q.dy, 0); o.scale.setScalar(s); o.userData.s = s; }
     const bs = f === 'hoch' ? Math.min(2 * hx * 0.94 / 15, 2 * hy * 0.94 / 39) : Math.min(2 * hx * 0.86 / 30, 2 * hy * 0.86 / 19); halter.scale.setScalar(bs); halter.position.set(0, 0, 1.5);
   };
   const rein = (o: THREE.Object3D, t: number, i = 0) => { const s = (o.userData.s as number | undefined) ?? 1; if (RUHIG.matches) { o.scale.setScalar(s); return; } const u = Math.min(1, Math.max(0, (t - i * 0.07) / 0.5)), e = 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2; o.scale.setScalar(Math.max(0.001, e) * s); };
@@ -92,7 +98,7 @@ export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void
       du = you; const alt = zeilen; zeilen = sp.map(p => { const a = alt.find(q => q.slot === p.slot && q.key === p.name + p.color && q.ich === (p.slot === you)); return a ?? zeile(p, p.slot === you); }); for (const a of alt) if (!zeilen.includes(a)) K.weg(a.o);
     },
     zeige(s: 'aus' | 'intro' | 'rennen'): void {
-      zustand = s; da = introT = 0; pausiert = false; siegAn = false; bandBis = 0; nachricht = { t: '', f: C.papier }; klebe(''); for (const o of alles) o.visible = false; letzterPlatz = 0; rand.style.opacity = '0'; if (s === 'aus') return;
+      zustand = s; da = introT = 0; pausiert = false; siegAn = false; bandBis = 0; nachricht = { t: '', f: C.papier }; klebe(''); for (const o of alles) o.visible = false; fach.g.visible = false; itemfeld.hidden = true; fach.leere(); d.chaos = null; letzterPlatz = 0; rand.style.opacity = '0'; if (s === 'aus') return;
       richte(); form = ''; richte(); if (s === 'rennen') { for (const o of teileImRennen) o.visible = true; vZeit = -1; vBeste = -2; } else intro.visible = true;
     },
     pause(an: boolean): void { pausiert = an; pause.visible = an; pauseT = 0; if (!an) harmlos(); },
@@ -108,9 +114,10 @@ export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void
       K.weg(wortT); K.weg(sternT); K.weg(siegBand); const t = p === 1 ? 'Sieg!' : `Platz ${p}`; wortT = K.text(t, { font: 'gothic', g: p === 1 ? 4.9 : 3.7, d: 1.6, farbe: C.weiss, seite: C.rot, fase: 0.08 }); wortT.rotation.set(-0.12, 0.34, 0.07); wort.add(wortT);
       sternT = K.text(`${p}.`, { g: 1.1, d: 0.3, farbe: C.tinte }); sternT.position.set(0, 0.1, 0.45); stern.add(sternT); siegBand = K.streifen(`Deine Zeit: ${zeit(gesamt)}`, 7.4, 0.95, 0.62); siegBand.position.set(0, -3.4, 1.2); sieg.add(siegBand); konf.visible = p === 1; siegT = -1.1; siegAn = true; ansage.textContent = p === 1 ? 'Sieg!' : `Platz ${p}`;
     },
-    vorstellen(strecke: string, n: number, sp: PlayerInfo[]): void {
+    /** `zeile`: was für ein Rennen es ist, z. B. „Grand Prix, Rennen 2 von 3“. */
+    vorstellen(strecke: string, zeile: string, sp: PlayerInfo[]): void {
       iTitel?.removeFromParent(); iTitel = K.text(strecke, { g: 0.95, d: 0.35, farbe: C.weiss, seite: C.rot, fase: 0.035 }); iTitel.scale.setScalar(Math.min(1, 7.8 / iTitel.breite)); iTitel.position.set(0, 2.15, 0.4); iBrett.add(iTitel);
-      iBrett.male((x, w) => { x.fillStyle = C.gelb; x.fillRect(0, 0, w, 9); K.schrift(x, `${n} Runden. Alle fahren gleich schnell.`, 0.5, 1.6, 0.34, 'Rubik'); const eng = Math.min(0.85, 3.5 / sp.length); sp.forEach((p, i) => { const y = 2.4 + i * eng; x.fillStyle = p.color; x.fillRect(0.5, y - eng * 0.32, 0.28, eng * 0.64); x.lineWidth = 0.04; x.strokeStyle = C.tinte; x.strokeRect(0.5, y - eng * 0.32, 0.28, eng * 0.64); K.schrift(x, p.name, 1.05, y, eng * 0.88, 'Gochi', C.tinte, 'left', 4.4); K.schrift(x, AUTO_NAMEN[p.car], w - 0.5, y, 0.34, 'Rubik', C.tinte, 'right'); }); });
+      iBrett.male((x, w) => { x.fillStyle = C.gelb; x.fillRect(0, 0, w, 9); K.schrift(x, zeile, 0.5, 1.6, 0.4, 'Rubik', C.tinte, 'left', w - 1); const eng = Math.min(0.85, 3.5 / sp.length); sp.forEach((p, i) => { const y = 2.4 + i * eng; x.fillStyle = p.color; x.fillRect(0.5, y - eng * 0.32, 0.28, eng * 0.64); x.lineWidth = 0.04; x.strokeStyle = C.tinte; x.strokeRect(0.5, y - eng * 0.32, 0.28, eng * 0.64); K.schrift(x, p.name, 1.05, y, eng * 0.88, 'Gochi', C.tinte, 'left', 4.4); K.schrift(x, AUTO_NAMEN[p.car], w - 0.5, y, 0.34, 'Rubik', C.tinte, 'right'); }); });
     },
     qualitaet(q: Quality): void { const n = q === 'niedrig' ? 2 : 4; if (Z.samples !== n) { const { width, height } = Z; Z.dispose(); Z = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: n }); (quad.material as THREE.ShaderMaterial).uniforms.t.value = Z.texture; } },
     bild(dt: number): void {
@@ -130,8 +137,10 @@ export function bauRennen(z: Zeug, weiter: () => void, einstellungen: () => void
         ampelT += dt; ampel.visible = licht >= 0; if (licht >= 0) { const gruen = licht === 4; ampel.rotation.x = 0.12 + (ampelT < 0.6 && !RUHIG.matches ? Math.sin(ampelT * 14) * 0.2 * (1 - ampelT / 0.6) : 0); lampen.forEach((m, i) => { const an = gruen || i < licht; m.emissive.set(gruen ? '#1fd04a' : '#ff2a0c'); m.emissiveIntensity += ((an ? 2.6 : 0) - m.emissiveIntensity) * Math.min(1, dt * 24); m.color.set(an ? (gruen ? '#2fe060' : '#ff3a1c') : '#4a0f08'); }); }
         // Ziel
         if (siegAn) siegT += dt; const gross = siegAn && siegT >= 0 && siegT < 5 && d.finished; sieg.visible = gross && !pausiert && !buchTasten;
-        if (gross) { for (const o of teileImRennen) o.visible = o === turm; rein(wort, siegT); rein(stern, siegT, 5); if (wortT) wortT.rotation.y = 0.34 + Math.sin(siegT * 1.3) * 0.12; stern.rotation.set(0, -0.35 + Math.sin(siegT * 1.7) * 0.25, -0.15); if (konf.visible) { stueck.forEach((k, i) => { const y = ((k.y - siegT * k.v) % 13 + 13) % 13 - 6; ob.position.set(k.x + Math.sin(siegT * 1.4 + k.w) * 0.5, y, k.z); ob.rotation.set(siegT * 2.2 + k.w, siegT * 1.6 + k.w, k.w); ob.updateMatrix(); konf.setMatrixAt(i, ob.matrix); }); konf.instanceMatrix.needsUpdate = true; } }
+        if (gross) { for (const o of teileImRennen) o.visible = o === turm; rein(wort, siegT); rein(stern, siegT, 5); if (wortT) wortT.rotation.y = 0.34 + Math.sin(siegT * 1.3) * 0.12; stern.rotation.set(0, -0.35 + Math.sin(siegT * 1.7) * 0.25, -0.15); if (konf.visible) konf.lauf(siegT); }
         else if (d.finished && siegT >= 5) turm.visible = true;
+        // Item-Fach
+        const chaos = d.chaos, zeigt = !!chaos && !d.finished; if (mitFach !== !!chaos) { mitFach = !!chaos; form = ''; } fach.g.visible = zeigt; if (itemfeld.hidden === zeigt) itemfeld.hidden = !zeigt; if (chaos && zeigt) { fach.bild(dt, chaos, form !== 'pc'); if (form !== 'pc') fachAufKnopf(); fach.g.rotation.y = form === 'pc' ? 0.26 : 0; }
         // Klebestreifen: erst kurze Meldungen, sonst der Zustand
         bandBis -= dt; if (bandBis > 0) klebe(nachricht.t, nachricht.f); else if (d.stalled) klebe('Die Verbindung stockt …', C.rot); else if (d.crashed && !d.finished) klebe('Abflug! Gleich geht es weiter.'); else if (d.finished && siegT >= 5) klebe('Im Ziel! Die anderen fahren noch.'); else klebe('');
         meld.visible = !!band && !ampel.visible && !gross; if (band) { bandT += dt; band.scale.setScalar(RUHIG.matches ? 1 : Math.min(1, 1 + 2.2 * (Math.min(1, bandT / 0.3) - 1) ** 3 + 1.2 * (Math.min(1, bandT / 0.3) - 1) ** 2 + 0.001)); }
